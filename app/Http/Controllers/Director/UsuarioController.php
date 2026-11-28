@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Director;
 
+use App\Rules\EmailValido;
 use App\Http\Controllers\Controller;
 use App\Mail\ClaveInicialMail;
 use App\Models\EstadoUsuario;
@@ -58,7 +59,7 @@ class UsuarioController extends Controller
             'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            'email' => ['required', 'email', 'max:100', Rule::unique('usuario', 'email')],
+            'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')],
             'id_rol' => ['required', Rule::in($rolesPermitidos)],
         ]);
 
@@ -110,7 +111,7 @@ class UsuarioController extends Controller
             'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')->ignore($usuario->id_persona, 'id_persona')],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            'email' => ['required', 'email', 'max:100', Rule::unique('usuario', 'email')->ignore($usuario->id_usuario, 'id_usuario')],
+            'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')->ignore($usuario->id_usuario, 'id_usuario')],
             'id_rol' => ['required', Rule::in($rolesPermitidos)],
         ]);
 
