@@ -43,6 +43,8 @@
                                     <span class="sg-badge sg-badge--gris">Ya tiene: {{ $yaCursando->condicion->nombre_condicion ?? '—' }}</span>
                                 @elseif ($bloqueo)
                                     <span class="text-xs text-red-600 text-right max-w-[45%]">{{ $bloqueo }}</span>
+                                @elseif (! empty($item['aviso']))
+                                    <span class="text-xs text-amber-700 text-right max-w-[45%]">{{ $item['aviso'] }}</span>
                                 @endif
                             </label>
                         @endforeach

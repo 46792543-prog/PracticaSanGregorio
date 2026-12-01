@@ -526,6 +526,7 @@ class AlumnoController extends Controller
             ->map(fn (Materia $materia) => [
                 'materia' => $materia,
                 'bloqueo' => $materia->bloqueoParaCursar($persona),
+                'aviso' => $materia->avisoParaCursar($persona),
                 'yaCursando' => $persona->historialAlumno->firstWhere('id_materia', $materia->id_materia),
             ]);
 
