@@ -4,12 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Designación de un profesor en una materia (antes "asignación"): horas
- * cátedra, tipo (Titular / Interino / Suplente), fecha de alta, fecha de baja
- * prevista, estado y resolución. Sus horarios por día están en horarios().
+ * Designación de un profesor en una materia: tipo (Titular / Interino /
+ * Suplente / Provisional), fecha de alta, fecha de baja prevista, estado y
+ * resolución. La institución paga por materia dictada (ver
+ * Materia::precio_mensual), no por hora cátedra.
  */
 class AsignacionProfesorMateria extends Model
 {
@@ -24,10 +24,6 @@ class AsignacionProfesorMateria extends Model
         'id_materia',
         'id_anio_lectivo',
         'fecha_asignacion',
-        'id_anio_cursada',
-        'id_turno_cursada',
-        'aula',
-        'horas_catedra',
         'tipo',
         'fecha_alta',
         'fecha_baja',
@@ -40,10 +36,9 @@ class AsignacionProfesorMateria extends Model
         'fecha_alta' => 'date',
         'fecha_baja' => 'date',
         'activa' => 'boolean',
-        'horas_catedra' => 'integer',
     ];
 
-    // Vigentes: activas y sin fecha de baja ya pasada (son las que ocupan las horas de la materia).
+    // Vigentes: activas y sin fecha de baja ya pasada.
     public function scopeVigentes($query)
     {
         return $query->where('activa', true)
@@ -74,25 +69,5 @@ class AsignacionProfesorMateria extends Model
     public function anioLectivo(): BelongsTo
     {
         return $this->belongsTo(AnioLectivo::class, 'id_anio_lectivo', 'id_anio_lectivo');
-    }
-
-    public function anioCursada(): BelongsTo
-    {
-        return $this->belongsTo(AnioCursada::class, 'id_anio_cursada', 'id_anio_cursada');
-    }
-
-    public function turnoCursada(): BelongsTo
-    {
-        return $this->belongsTo(TurnoCursada::class, 'id_turno_cursada', 'id_turno_cursada');
-    }
-
-    public function horarios(): HasMany
-    {
-        return $this->hasMany(HorarioAsignacion::class, 'id_asignacion', 'id_asignacion');
-    }
-
-    public function inasistencias(): HasMany
-    {
-        return $this->hasMany(InasistenciaDocente::class, 'id_asignacion', 'id_asignacion');
     }
 }
