@@ -5,18 +5,25 @@ namespace App\Http\Controllers\Admin;
 use App\Rules\EmailValido;
 use App\Http\Controllers\Controller;
 use App\Mail\ClaveInicialMail;
+use App\Mail\CodigoRecuperacionMail;
 use App\Models\AnioCursada;
 use App\Models\AnioLectivo;
 use App\Models\Carrera;
 use App\Models\ConfiguracionCuota;
 use App\Models\CondicionAlumno;
+use App\Models\ControlDocumentacion;
+use App\Models\CuotaAlumno;
 use App\Models\DetalleActa;
+use App\Models\Equivalencia;
 use App\Models\EstadoInscripcion;
 use App\Models\EstadoUsuario;
+use App\Models\FichaRespuesta;
 use App\Models\FichaSeccion;
 use App\Models\HistorialAlumno;
 use App\Models\InscripcionCarrera;
+use App\Models\InscripcionMesa;
 use App\Models\Materia;
+use App\Models\MatriculaAlumno;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\TurnoCursada;
@@ -25,14 +32,18 @@ use App\Support\Auditor;
 use App\Support\CambioDePlan;
 use App\Support\CorteActivo;
 use App\Support\GeneradorCuotas;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class AlumnoController extends Controller
 {
@@ -186,6 +197,47 @@ class AlumnoController extends Controller
             'turnos' => TurnoCursada::orderBy('id_turno_cursada')->get(),
             'corteActivoId' => CorteActivo::id(),
         ] + $this->datosCambioDePlan($request, $inscripcion));
+    }
+
+    // PDF del historial académico (análitico) del alumno en la carrera que se está viendo.
+    public function historialPdf(Request $request, Persona $persona): Response
+    {
+        $persona->load(['historialAlumno.materia.anioCursada', 'historialAlumno.condicion']);
+
+        $carreraPedida = $request->integer('carrera') ?: null;
+        $inscripcion = $this->inscripcionDe($persona, $carreraPedida) ?? $this->inscripcionDe($persona, $carreraPedida, null);
+        $idCarrera = $inscripcion?->id_carrera;
+
+        $historial = $persona->historialAlumno
+            ->filter(fn (HistorialAlumno $h) => $h->materia?->id_carrera === $idCarrera)
+            ->sortBy([['materia.anioCursada.id_anio_cursada', 'asc'], ['materia.nombre', 'asc']]);
+
+        $actasPorMateria = DetalleActa::where('id_persona_alumno', $persona->id_persona)
+            ->whereHas('acta', fn ($q) => $q->where('estado', 'generada'))
+            ->with('acta.mesaExamen')
+            ->get()
+            ->keyBy(fn (DetalleActa $d) => $d->acta->mesaExamen->id_materia);
+
+        $totalMateriasPlan = $inscripcion ? $inscripcion->materiasDelPlan()->where('activa', true)->count() : 0;
+        $materiasAprobadasTotal = $historial
+            ->filter(fn (HistorialAlumno $h) => CondicionAlumno::esAprobada($h->condicion?->nombre_condicion))
+            ->pluck('id_materia')
+            ->unique()
+            ->count();
+        $porcentajeAvance = $totalMateriasPlan > 0 ? (int) round($materiasAprobadasTotal / $totalMateriasPlan * 100) : 0;
+
+        $pdf = Pdf::loadView('admin.alumnos.historial-pdf', [
+            'alumno' => $persona,
+            'inscripcion' => $inscripcion,
+            'historial' => $historial,
+            'anioIngreso' => $persona->anioIngresoCarrera(),
+            'actasPorMateria' => $actasPorMateria,
+            'totalMateriasPlan' => $totalMateriasPlan,
+            'materiasAprobadasTotal' => $materiasAprobadasTotal,
+            'porcentajeAvance' => $porcentajeAvance,
+        ])->setPaper('a4');
+
+        return $pdf->stream("historial-academico-{$persona->dni}.pdf");
     }
 
     // Para el panel "Pasar a otro plan": planes destino, el elegido y la vista previa.
@@ -475,6 +527,124 @@ class AlumnoController extends Controller
         ]);
 
         return back()->with('status', "Se dio de alta nuevamente a {$persona->nombre} {$persona->apellido}.");
+    }
+
+    // Edición de datos personales y correo del alumno desde secretaría/dirección
+    // (ej. cuenta perdida o correo mal ingresado al registrarlo).
+    public function actualizarDatos(Request $request, Persona $persona): RedirectResponse
+    {
+        $datos = $request->validate([
+            'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
+            'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
+            'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')->ignore($persona->id_persona, 'id_persona')],
+            'fecha_nacimiento' => ['nullable', 'date'],
+            'telefono' => ['nullable', 'string', 'max:15', 'regex:/^[0-9+\-\s()]+$/'],
+            'localidad' => ['nullable', 'string', 'max:50'],
+            'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')->ignore($persona->usuario?->id_usuario, 'id_usuario')],
+        ]);
+
+        $email = $datos['email'];
+        unset($datos['email']);
+
+        $emailAnterior = $persona->usuario?->email;
+        $cambioEmail = $emailAnterior && $emailAnterior !== $email;
+
+        $persona->update($datos);
+        $persona->usuario?->update(['email' => $email]);
+
+        // "Enviar código" (en vez de "Guardar"): además de guardar, le manda al
+        // alumno el mismo código de 6 dígitos que usa "Recuperar contraseña",
+        // ya para el correo nuevo — así puede entrar sin depender del viejo
+        // (típico caso: perdió el acceso a la cuenta de correo anterior).
+        if ($request->input('accion') === 'enviar_codigo' && $cambioEmail) {
+            $codigo = (string) random_int(100000, 999999);
+
+            DB::table('password_resets')->updateOrInsert(
+                ['email' => $email],
+                ['token' => Hash::make($codigo), 'created_at' => now()]
+            );
+
+            try {
+                Mail::to($email)->send(new CodigoRecuperacionMail($codigo));
+                $aviso = "Se actualizaron los datos y se envió correctamente el código de acceso a {$email}. Decile al alumno que lo ingrese en \"Recuperar contraseña\" para poner una clave nueva.";
+            } catch (\Throwable $e) {
+                report($e);
+                $aviso = "Se actualizaron los datos, pero no se pudo enviar el código a {$email}: avisale al alumno que use \"Recuperar contraseña\" para pedirlo de nuevo.";
+            }
+
+            return back()->with('status', $aviso);
+        }
+
+        return back()->with('status', "Se actualizaron los datos de {$persona->nombre} {$persona->apellido}.");
+    }
+
+    // Corrección de la situación académica (año lectivo, año que cursa, turno)
+    // cargada de forma errónea en la inscripción a la carrera.
+    public function actualizarSituacionAcademica(Request $request, Persona $persona): RedirectResponse
+    {
+        $data = $request->validate([
+            'id_carrera' => ['required', 'exists:carrera,id_carrera'],
+            'anio_cursada_id' => ['required', 'exists:anio_cursada,id_anio_cursada'],
+            'anio_lectivo_id' => ['required', 'exists:anio_lectivo,id_anio_lectivo'],
+            'turno_cursada_id' => ['required', 'exists:turno_cursada,id_turno_cursada'],
+        ]);
+
+        $inscripcion = $this->inscripcionDe($persona, (int) $data['id_carrera'], null);
+        abort_unless($inscripcion, 404);
+
+        $this->validarTurnoDeCarrera($data['id_carrera'], $data['turno_cursada_id']);
+
+        $inscripcion->update([
+            'id_anio_cursada' => $data['anio_cursada_id'],
+            'id_anio_lectivo' => $data['anio_lectivo_id'],
+            'id_turno_cursada' => $data['turno_cursada_id'],
+        ]);
+
+        return back()->with('status', "Se actualizó la situación académica de {$persona->nombre} {$persona->apellido}.");
+    }
+
+    /**
+     * Borrado definitivo (a diferencia de "Dar de baja", que es reversible):
+     * solo Dirección puede hacerlo, y no se permite si el alumno tiene notas
+     * cargadas en algún acta de examen — esas son registros oficiales que no
+     * se pueden perder (para esos casos corresponde "Dar de baja").
+     */
+    public function destroy(Request $request, Persona $persona): RedirectResponse
+    {
+        abort_unless($request->user()->accedeADireccion(), 403, 'Solo Dirección puede eliminar definitivamente a un alumno.');
+
+        if (DetalleActa::where('id_persona_alumno', $persona->id_persona)->exists()) {
+            return back()->withErrors(['eliminar' => 'No se puede eliminar: tiene notas cargadas en un acta de examen. Usá "Dar de baja" en su lugar.']);
+        }
+
+        $nombreCompleto = "{$persona->nombre} {$persona->apellido}";
+
+        try {
+            DB::transaction(function () use ($persona) {
+                foreach ($persona->documentacion()->whereNotNull('archivo_path')->get() as $documento) {
+                    Storage::disk('local')->delete($documento->archivo_path);
+                }
+
+                ControlDocumentacion::where('id_persona_alumno', $persona->id_persona)->delete();
+                CuotaAlumno::where('id_persona_alumno', $persona->id_persona)->delete();
+                MatriculaAlumno::where('id_persona_alumno', $persona->id_persona)->delete();
+                HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->delete();
+                Equivalencia::where('id_persona_alumno', $persona->id_persona)->delete();
+                InscripcionMesa::where('id_persona_alumno', $persona->id_persona)->delete();
+                FichaRespuesta::where('id_persona_alumno', $persona->id_persona)->delete();
+                DB::table('seguimiento_alumno')->where('id_persona_alumno', $persona->id_persona)->delete();
+                InscripcionCarrera::where('id_persona_alumno', $persona->id_persona)->delete();
+
+                $persona->delete(); // en cascada (a nivel de BD): borra su usuario y sus comunicaciones
+            });
+        } catch (\Illuminate\Database\QueryException $e) {
+            report($e);
+
+            return back()->withErrors(['eliminar' => 'No se pudo eliminar: tiene otros registros vinculados en el sistema que lo impiden.']);
+        }
+
+        return redirect()->route('admin.alumnos.index')
+            ->with('status', "Se eliminó definitivamente a {$nombreCompleto} y todos sus datos del sistema.");
     }
 
     public function promoverAnio(Request $request, Persona $persona): RedirectResponse
