@@ -27,7 +27,7 @@ class GuiaAsistenteTest extends TestCase
 
         foreach ($catalogo as $guia) {
             $this->assertTrue(Route::has($guia['ruta']), "La ruta {$guia['ruta']} no existe.");
-            $this->assertNotEmpty($guia['pasos'], "La guía {$guia['id']} no tiene pasos.");
+            $this->assertNotEmpty($guia['pasos'] ?? $guia['respuesta'] ?? null, "La guía {$guia['id']} no tiene pasos ni respuesta.");
             $this->assertNotEmpty($guia['claves'], "La guía {$guia['id']} no tiene palabras clave.");
         }
     }
