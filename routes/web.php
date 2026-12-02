@@ -7,7 +7,6 @@ use App\Http\Controllers\Admin\HistorialPrevioController;
 use App\Http\Controllers\Admin\CarreraController;
 use App\Http\Controllers\Admin\DocumentacionController as AdminDocumentacionController;
 use App\Http\Controllers\Admin\FichaInscripcionController as AdminFichaInscripcionController;
-use App\Http\Controllers\Admin\HorarioCarreraController;
 use App\Http\Controllers\Admin\InscripcionAdminController;
 use App\Http\Controllers\Admin\MesaController;
 use App\Http\Controllers\Admin\PanelController as AdminPanelController;
@@ -22,7 +21,7 @@ use App\Http\Controllers\CursadaController;
 use App\Http\Controllers\Director\AlertaController;
 use App\Http\Controllers\Director\AnioLectivoController as DirectorAnioLectivoController;
 use App\Http\Controllers\Director\AuditoriaController;
-use App\Http\Controllers\Director\LiquidacionHorasController;
+use App\Http\Controllers\Director\LiquidacionMateriasController;
 use App\Http\Controllers\Director\CajaController;
 use App\Http\Controllers\Director\PagoDocenteController;
 use App\Http\Controllers\Director\ConfiguracionController as DirectorConfiguracionController;
@@ -132,10 +131,14 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::put('/alumnos/historial/cargar/{historial}', [HistorialPrevioController::class, 'update'])->name('alumnos.historial-previo.update');
     Route::delete('/alumnos/historial/cargar/{historial}', [HistorialPrevioController::class, 'destroy'])->name('alumnos.historial-previo.destroy');
     Route::get('/alumnos/{persona}', [AlumnoController::class, 'show'])->name('alumnos.show');
+    Route::get('/alumnos/{persona}/historial/pdf', [AlumnoController::class, 'historialPdf'])->name('alumnos.historial.pdf');
     Route::post('/alumnos/{persona}/carreras', [AlumnoController::class, 'inscribirCarrera'])->name('alumnos.carreras.store');
     Route::post('/alumnos/{persona}/cambiar-plan', [AlumnoController::class, 'cambiarPlan'])->name('alumnos.cambiar-plan');
     Route::put('/alumnos/{persona}/baja', [AlumnoController::class, 'baja'])->name('alumnos.baja');
     Route::put('/alumnos/{persona}/alta', [AlumnoController::class, 'alta'])->name('alumnos.alta');
+    Route::delete('/alumnos/{persona}', [AlumnoController::class, 'destroy'])->name('alumnos.destroy');
+    Route::put('/alumnos/{persona}/datos', [AlumnoController::class, 'actualizarDatos'])->name('alumnos.datos.update');
+    Route::put('/alumnos/{persona}/situacion-academica', [AlumnoController::class, 'actualizarSituacionAcademica'])->name('alumnos.situacion-academica.update');
     Route::put('/alumnos/{persona}/promover', [AlumnoController::class, 'promoverAnio'])->name('alumnos.promover');
     Route::put('/alumnos/{persona}/historial/{historial}/plazo', [AlumnoController::class, 'actualizarPlazoRegularidad'])->name('alumnos.historial.plazo');
     Route::get('/alumnos/{persona}/materias', [AlumnoController::class, 'materias'])->name('alumnos.materias');
@@ -184,38 +187,20 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::delete('/carreras/{carrera}/correlativas/{principal}', [CarreraController::class, 'destroyGrupoCorrelativas'])->name('carreras.correlativas.grupo.destroy');
     Route::post('/carreras/{carrera}/correlativas', [CarreraController::class, 'storeCorrelativa'])->name('carreras.correlativas.store');
 
-    Route::get('/horarios', [HorarioCarreraController::class, 'index'])->name('horarios.index');
-    Route::get('/horarios/pdf', [HorarioCarreraController::class, 'pdf'])->name('horarios.pdf');
-    Route::post('/horarios/modulos', [HorarioCarreraController::class, 'storeModulo'])->name('horarios.modulos.store');
-    Route::put('/horarios/modulos/{horarioModulo}', [HorarioCarreraController::class, 'updateModulo'])->name('horarios.modulos.update');
-    Route::delete('/horarios/modulos/{horarioModulo}', [HorarioCarreraController::class, 'destroyModulo'])->name('horarios.modulos.destroy');
-    Route::post('/horarios/clases', [HorarioCarreraController::class, 'storeClase'])->name('horarios.clases.store');
-    Route::post('/horarios/franjas', [HorarioCarreraController::class, 'storeFranja'])->name('horarios.franjas.store');
-    Route::put('/horarios/franjas/{horario}', [HorarioCarreraController::class, 'updateFranja'])->name('horarios.franjas.update');
-    Route::delete('/horarios/clases/{horario}', [HorarioCarreraController::class, 'destroyClase'])->name('horarios.clases.destroy');
-
     Route::get('/cursada', [PeriodoCursadaController::class, 'index'])->name('cursada.index');
     Route::put('/cursada/{periodo}', [PeriodoCursadaController::class, 'toggle'])->name('cursada.toggle');
     Route::put('/cursada/{periodo}/preferencia-anio', [PeriodoCursadaController::class, 'guardarPreferenciaAnio'])->name('cursada.preferencia-anio');
 
     Route::get('/profesores', [ProfesorController::class, 'index'])->name('profesores.index');
-    // Designaciones: profesor + materia + horas cátedra + tipo + alta/baja.
-    // Inasistencias de docentes (Secretaría y Dirección); las injustificadas se descuentan del pago
-    Route::get('/inasistencias-docentes', [\App\Http\Controllers\Admin\InasistenciaDocenteController::class, 'index'])->name('inasistencias.index');
-    Route::post('/inasistencias-docentes', [\App\Http\Controllers\Admin\InasistenciaDocenteController::class, 'store'])->name('inasistencias.store');
-    Route::put('/inasistencias-docentes/{licencia}/documentacion', [\App\Http\Controllers\Admin\InasistenciaDocenteController::class, 'documentacion'])->name('inasistencias.documentacion');
-    Route::delete('/inasistencias-docentes/{licencia}', [\App\Http\Controllers\Admin\InasistenciaDocenteController::class, 'destroy'])->name('inasistencias.destroy');
-    Route::post('/inasistencias-docentes/tipos', [\App\Http\Controllers\Admin\InasistenciaDocenteController::class, 'storeTipo'])->name('inasistencias.tipos.store');
-
-    Route::get('/designaciones', [\App\Http\Controllers\Admin\DesignacionController::class, 'index'])->name('designaciones.index');
-    Route::post('/designaciones', [\App\Http\Controllers\Admin\DesignacionController::class, 'store'])->name('designaciones.store');
-    Route::put('/designaciones/{designacion}', [\App\Http\Controllers\Admin\DesignacionController::class, 'update'])->name('designaciones.update');
-    Route::put('/designaciones/{designacion}/finalizar', [\App\Http\Controllers\Admin\DesignacionController::class, 'finalizar'])->name('designaciones.finalizar');
-    Route::delete('/designaciones/{designacion}', [\App\Http\Controllers\Admin\DesignacionController::class, 'destroy'])->name('designaciones.destroy');
     Route::post('/profesores', [ProfesorController::class, 'store'])->name('profesores.store');
+    Route::get('/profesores/{profesor}', [ProfesorController::class, 'show'])->name('profesores.show');
     Route::put('/profesores/{profesor}', [ProfesorController::class, 'update'])->name('profesores.update');
     Route::put('/profesores/{profesor}/baja', [ProfesorController::class, 'baja'])->name('profesores.baja');
     Route::put('/profesores/{profesor}/reactivar', [ProfesorController::class, 'reactivar'])->name('profesores.reactivar');
+    // Materias que dicta: se agregan y se corrigen desde su ficha.
+    Route::post('/profesores/{profesor}/designaciones', [\App\Http\Controllers\Admin\DesignacionController::class, 'store'])->name('profesores.designaciones.store');
+    Route::put('/profesores/{profesor}/designaciones/{designacion}/finalizar', [\App\Http\Controllers\Admin\DesignacionController::class, 'finalizar'])->name('profesores.designaciones.finalizar');
+    Route::delete('/profesores/{profesor}/designaciones/{designacion}', [\App\Http\Controllers\Admin\DesignacionController::class, 'destroy'])->name('profesores.designaciones.destroy');
     Route::post('/profesores/especialidades', [ProfesorController::class, 'storeEspecialidad'])->name('profesores.especialidades.store');
     Route::post('/profesores/titulos', [ProfesorController::class, 'storeTitulo'])->name('profesores.titulos.store');
     Route::put('/profesores/titulos/{titulo}', [ProfesorController::class, 'updateTitulo'])->name('profesores.titulos.update');
@@ -226,9 +211,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::put('/profesores/localidades/{localidad}', [ProfesorController::class, 'updateLocalidad'])->name('profesores.localidades.update');
     Route::put('/profesores/especialidades/{especialidad}', [ProfesorController::class, 'updateEspecialidad'])->name('profesores.especialidades.update');
     Route::delete('/profesores/especialidades/{especialidad}', [ProfesorController::class, 'destroyEspecialidad'])->name('profesores.especialidades.destroy');
-    Route::post('/profesores/asignaciones', [ProfesorController::class, 'storeAsignacion'])->name('profesores.asignaciones.store');
-    Route::delete('/profesores/asignaciones/{asignacion}', [ProfesorController::class, 'destroyAsignacion'])->name('profesores.asignaciones.destroy');
-    Route::delete('/profesores/asignaciones/{asignacion}/horarios/{horario}', [ProfesorController::class, 'destroyHorario'])->name('profesores.asignaciones.horarios.destroy');
 
     Route::get('/mesas', [MesaController::class, 'index'])->name('mesas.index');
     Route::get('/mesas/nueva', [MesaController::class, 'create'])->name('mesas.create');
@@ -249,6 +231,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::get('/mesas/{mesa}/acta', [ActaController::class, 'show'])->name('mesas.acta');
     Route::get('/mesas/{mesa}/acta/pdf', [ActaController::class, 'pdf'])->name('mesas.acta.pdf');
     Route::post('/actas/{mesa}/cerrar', [ActaController::class, 'cerrar'])->name('actas.cerrar');
+    Route::post('/actas/{mesa}/alumnos', [ActaController::class, 'agregarAlumno'])->name('actas.alumnos.store');
 
     Route::get('/inscripciones', [InscripcionAdminController::class, 'index'])->name('inscripciones.index');
     Route::put('/inscripciones/{inscripcionMesa}', [InscripcionAdminController::class, 'actualizar'])->name('inscripciones.actualizar');
@@ -318,13 +301,9 @@ Route::prefix('director')->name('director.')->middleware(['auth', 'director'])->
     Route::put('/configuracion/cortes/{anio}/estado', [DirectorAnioLectivoController::class, 'actualizarEstado'])->name('configuracion.cortes.estado');
     Route::delete('/configuracion/cortes/{anio}', [DirectorAnioLectivoController::class, 'destroy'])->name('configuracion.cortes.destroy');
 
-    // Liquidación de horas cátedra (valor por tipo de designación y total por docente)
-    Route::get('/liquidacion-horas', [LiquidacionHorasController::class, 'index'])->name('liquidacion-horas.index');
-    Route::get('/liquidacion-horas/calcular', [LiquidacionHorasController::class, 'calcular'])->name('liquidacion-horas.calcular');
-    Route::post('/liquidacion-horas/valores', [LiquidacionHorasController::class, 'storeValor'])->name('liquidacion-horas.valores.store');
-    Route::put('/liquidacion-horas/tope', [LiquidacionHorasController::class, 'updateTope'])->name('liquidacion-horas.tope.update');
-    Route::put('/liquidacion-horas/valores/{valor}', [LiquidacionHorasController::class, 'updateValor'])->name('liquidacion-horas.valores.update');
-    Route::delete('/liquidacion-horas/valores/{valor}', [LiquidacionHorasController::class, 'destroyValor'])->name('liquidacion-horas.valores.destroy');
+    // Liquidación por materia: cuánto cobra cada docente según las materias que dicta (precio en Carreras → Materias)
+    Route::get('/liquidacion-materias', [LiquidacionMateriasController::class, 'index'])->name('liquidacion-materias.index');
+    Route::get('/liquidacion-materias/calcular', [LiquidacionMateriasController::class, 'calcular'])->name('liquidacion-materias.calcular');
 
     Route::get('/pagos-docentes', [PagoDocenteController::class, 'index'])->name('pagos-docentes.index');
     Route::post('/pagos-docentes', [PagoDocenteController::class, 'store'])->name('pagos-docentes.store');
