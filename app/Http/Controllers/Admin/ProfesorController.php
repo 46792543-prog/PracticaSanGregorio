@@ -8,7 +8,6 @@ use App\Models\AnioLectivo;
 use App\Models\AsignacionProfesorMateria;
 use App\Models\Carrera;
 use App\Models\EspecialidadProfesor;
-use App\Models\HorarioAsignacion;
 use App\Models\Materia;
 use App\Models\Persona;
 use App\Models\Profesor;
@@ -21,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -30,37 +30,6 @@ class ProfesorController extends Controller
     public function index(Request $request): View
     {
         $anioLectivo = CorteActivo::actual() ?? AnioLectivo::orderByDesc('anio')->first();
-        $sinAsignar = $request->boolean('sin_asignar');
-
-        $asignaciones = AsignacionProfesorMateria::with('profesor.persona', 'profesor.especialidades', 'materia.carrera', 'materia.nombreMateria', 'horarios')
-            ->when($anioLectivo, fn ($q) => $q->where('id_anio_lectivo', $anioLectivo->id_anio_lectivo))
-            ->when($request->query('profesor'), fn ($q, $p) => $q->where('id_profesor', $p))
-            ->when($request->query('dia'), fn ($q, $dia) => $q->whereHas('horarios', fn ($w) => $w->where('dia_semana', ucfirst($dia))))
-            ->when($request->query('materia'), fn ($q, $m) => $q->whereHas('materia.nombreMateria', fn ($w) => $w->where('nombre', 'like', "%{$m}%")))
-            ->orderByDesc('id_asignacion')
-            ->paginate(15, ['*'], 'pagina_asignaciones')
-            ->withQueryString();
-
-        $materiasSinAsignar = Materia::with('carrera', 'nombreMateria', 'anioCursada')
-            ->where('activa', true)
-            ->when($anioLectivo, fn ($q) => $q->whereDoesntHave('asignaciones', fn ($w) => $w->where('id_anio_lectivo', $anioLectivo->id_anio_lectivo)))
-            ->when($request->query('materia'), fn ($q, $m) => $q->whereHas('nombreMateria', fn ($w) => $w->where('nombre', 'like', "%{$m}%")))
-            ->orderBy('id_carrera')
-            ->orderBy('id_anio_cursada')
-            ->paginate(15, ['*'], 'pagina_asignaciones')
-            ->withQueryString();
-
-        // Días ya tomados de cada materia, para ocultarla del combo cuando otro profesor la dicta ese día.
-        $materiasOcupadas = HorarioAsignacion::with('asignacion.profesor.persona')
-            ->get()
-            ->map(fn ($h) => [
-                'id_materia' => $h->asignacion->id_materia,
-                'id_anio_lectivo' => $h->asignacion->id_anio_lectivo,
-                'id_profesor' => $h->asignacion->id_profesor,
-                'profesor' => $h->asignacion->profesor->apellido . ', ' . $h->asignacion->profesor->nombre,
-                'dia' => $h->dia_semana,
-            ])
-            ->values();
 
         $profesores = Profesor::with('persona', 'especialidades')->get()->sortBy('apellido');
 
@@ -78,15 +47,46 @@ class ProfesorController extends Controller
             'carreras' => Carrera::orderBy('nombre_carrera')->get(),
             'aniosLectivos' => AnioLectivo::orderByDesc('anio')->get(),
             'anioLectivo' => $anioLectivo,
-            'asignaciones' => $asignaciones,
-            'materiasSinAsignar' => $materiasSinAsignar,
-            'materiasOcupadas' => $materiasOcupadas,
-            'sinAsignar' => $sinAsignar,
             'especialidades' => EspecialidadProfesor::withCount('profesores')->orderBy('nombre_especialidad')->get(),
             'titulosCatalogo' => Titulo::orderBy('nombre')->get(),
             'provincias' => Provincia::with('localidades')->orderBy('nombre')->get(),
-            'filtros' => $request->only('profesor', 'dia', 'materia'),
-        ]);
+        ] + $this->datosAsignacionWizard());
+    }
+
+    public function show(Profesor $profesor): View
+    {
+        $profesor->load('persona.localidadDomicilio', 'especialidades', 'titulos');
+
+        $designaciones = $profesor->asignaciones()
+            ->with('materia.nombreMateria', 'materia.carrera', 'materia.anioCursada')
+            ->orderByDesc('id_asignacion')
+            ->get();
+
+        return view('admin.profesores.show', [
+            'profesor' => $profesor,
+            'designaciones' => $designaciones,
+            'aniosLectivos' => AnioLectivo::orderByDesc('anio')->get(),
+            'anioLectivo' => CorteActivo::actual() ?? AnioLectivo::orderByDesc('anio')->first(),
+        ] + $this->datosAsignacionWizard());
+    }
+
+    /**
+     * Datos para el Paso 4 (Asignación) del alta/edición de profesor:
+     * carreras y materias agrupadas por carrera, para elegir qué materias
+     * va a dictar — las mismas que se designan en Designaciones.
+     */
+    private function datosAsignacionWizard(): array
+    {
+        $materias = Materia::with('nombreMateria', 'carrera', 'anioCursada', 'plan')
+            ->where('activa', true)
+            ->orderBy('id_carrera')->orderBy('id_anio_cursada')->orderBy('numero_orden')
+            ->get()
+            ->filter(fn ($m) => $m->plan?->estado() !== 'Caducado');
+
+        return [
+            'carrerasAsignacion' => Carrera::orderBy('nombre_carrera')->get(),
+            'materiasPorCarreraAsignacion' => $materias->groupBy('id_carrera'),
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -98,22 +98,25 @@ class ProfesorController extends Controller
             'email' => ['nullable', new EmailValido, 'max:25', 'unique:profesor,email'],
             'id_especialidad' => ['required', 'array', 'min:1'],
             'id_especialidad.*' => ['exists:especialidad_profesor,id_especialidad'],
-        ] + $this->reglasFicha(null), $this->mensajesFicha());
+        ] + $this->reglasFicha(null) + $this->reglasAsignacion(), $this->mensajesFicha());
         $this->validarCuil($data);
 
-        $persona = Persona::create([
-            'dni' => $data['dni'],
-            'nombre' => $data['nombre'],
-            'apellido' => $data['apellido'],
-        ] + $this->datosPersona($data));
+        DB::transaction(function () use ($data) {
+            $persona = Persona::create([
+                'dni' => $data['dni'],
+                'nombre' => $data['nombre'],
+                'apellido' => $data['apellido'],
+            ] + $this->datosPersona($data));
 
-        $profesor = Profesor::create([
-            'id_persona' => $persona->id_persona,
-            'email' => $data['email'] ?? null,
-        ] + $this->datosFicha($data));
+            $profesor = Profesor::create([
+                'id_persona' => $persona->id_persona,
+                'email' => $data['email'] ?? null,
+            ] + $this->datosFicha($data));
 
-        $profesor->especialidades()->sync($data['id_especialidad']);
-        $this->guardarTitulos($profesor, $data);
+            $profesor->especialidades()->sync($data['id_especialidad']);
+            $this->guardarTitulos($profesor, $data);
+            $this->guardarAsignaciones($data, $profesor);
+        });
 
         return back()->with('status', 'Profesor agregado correctamente.');
     }
@@ -127,21 +130,72 @@ class ProfesorController extends Controller
             'email' => ['nullable', new EmailValido, 'max:100', 'unique:profesor,email,' . $profesor->id_profesor . ',id_profesor'],
             'id_especialidad' => ['required', 'array', 'min:1'],
             'id_especialidad.*' => ['exists:especialidad_profesor,id_especialidad'],
-        ] + $this->reglasFicha($profesor ?? null), $this->mensajesFicha());
+        ] + $this->reglasFicha($profesor ?? null) + $this->reglasAsignacion(), $this->mensajesFicha());
         $this->validarCuil($data);
 
-        $profesor->persona->update([
-            'dni' => $data['dni'],
-            'nombre' => $data['nombre'],
-            'apellido' => $data['apellido'],
-        ] + $this->datosPersona($data));
+        DB::transaction(function () use ($data, $profesor) {
+            $profesor->persona->update([
+                'dni' => $data['dni'],
+                'nombre' => $data['nombre'],
+                'apellido' => $data['apellido'],
+            ] + $this->datosPersona($data));
 
-        $profesor->update($this->datosFicha($data));
+            $profesor->update($this->datosFicha($data));
 
-        $profesor->especialidades()->sync($data['id_especialidad']);
-        $this->guardarTitulos($profesor, $data);
+            $profesor->especialidades()->sync($data['id_especialidad']);
+            $this->guardarTitulos($profesor, $data);
+            $this->guardarAsignaciones($data, $profesor);
+        });
 
         return back()->with('status', 'Profesor actualizado correctamente.');
+    }
+
+    // ---------- Paso 4: Asignación (carrera + materia que va a dictar) ----------
+
+    private function reglasAsignacion(): array
+    {
+        return [
+            'id_anio_lectivo_asignacion' => ['nullable', 'exists:anio_lectivo,id_anio_lectivo'],
+            'fecha_alta_asignacion' => ['nullable', 'date'],
+            'asignaciones' => ['nullable', 'array'],
+            'asignaciones.*.id_materia' => ['nullable', 'exists:materia,id_materia'],
+            'asignaciones.*.tipo' => ['nullable', Rule::in(AsignacionProfesorMateria::TIPOS)],
+        ];
+    }
+
+    /**
+     * Carga, en la misma alta/edición del profesor, una designación por cada
+     * materia elegida en el Paso 4 — reutilizando las mismas reglas de
+     * negocio que la pantalla Designaciones (un solo docente por materia,
+     * salvo prácticas), para no duplicarlas. Las filas sin materia elegida
+     * se ignoran (el paso es opcional).
+     */
+    private function guardarAsignaciones(array $data, Profesor $profesor): void
+    {
+        $filas = array_filter($data['asignaciones'] ?? [], fn ($fila) => ! empty($fila['id_materia']));
+
+        if (! $filas) {
+            return;
+        }
+
+        if (empty($data['id_anio_lectivo_asignacion'])) {
+            throw ValidationException::withMessages(['id_anio_lectivo_asignacion' => 'Elegí el año lectivo para asignarle materias en el Paso 4.']);
+        }
+
+        $designacionController = new DesignacionController();
+
+        foreach ($filas as $fila) {
+            $designacionController->crear([
+                'id_profesor' => $profesor->id_profesor,
+                'id_materia' => $fila['id_materia'],
+                'id_anio_lectivo' => $data['id_anio_lectivo_asignacion'],
+                'tipo' => $fila['tipo'] ?? AsignacionProfesorMateria::TIPOS[0],
+                'activa' => true,
+                'fecha_alta' => $data['fecha_alta_asignacion'] ?? now()->toDateString(),
+                'fecha_baja' => null,
+                'resolucion_numero' => null,
+            ], new AsignacionProfesorMateria());
+        }
     }
 
     // ---------- Ficha del docente: CUIL, sexo, fecha de ingreso y títulos ----------
@@ -372,120 +426,4 @@ class ProfesorController extends Controller
         return back()->with('status', 'Especialidad eliminada.');
     }
 
-    public function storeAsignacion(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'id_profesor' => ['required', 'exists:profesor,id_profesor'],
-            'id_materia' => ['required', 'exists:materia,id_materia'],
-            'id_anio_lectivo' => ['required', 'exists:anio_lectivo,id_anio_lectivo'],
-            'aula' => ['nullable', 'string', 'max:20'],
-            'hora_inicio' => ['required'],
-            'hora_fin' => ['required', 'after:hora_inicio'],
-            'dias' => ['required', 'array', 'min:1'],
-            'dias.*' => ['in:Lunes,Martes,Miercoles,Jueves,Viernes'],
-        ]);
-
-        $idAsignacionActual = AsignacionProfesorMateria::where([
-            'id_profesor' => $data['id_profesor'],
-            'id_materia' => $data['id_materia'],
-            'id_anio_lectivo' => $data['id_anio_lectivo'],
-        ])->value('id_asignacion');
-
-        // Una materia ya asignada a otro profesor en el mismo año lectivo no se puede volver a asignar.
-        $materiaOcupada = AsignacionProfesorMateria::where('id_materia', $data['id_materia'])
-            ->where('id_anio_lectivo', $data['id_anio_lectivo'])
-            ->where('id_profesor', '!=', $data['id_profesor'])
-            ->with('profesor.persona', 'materia')
-            ->first();
-
-        if ($materiaOcupada) {
-            $otroProfesor = $materiaOcupada->profesor;
-
-            return back()->withErrors([
-                'id_materia' => "\"{$materiaOcupada->materia->nombre}\" ya está asignada a {$otroProfesor->apellido}, {$otroProfesor->nombre} en este año lectivo. Elegí otra materia.",
-            ])->withInput();
-        }
-
-        // Un profesor no puede dar dos materias el mismo día en horarios que se pisan.
-        $conflicto = HorarioAsignacion::whereIn('dia_semana', $data['dias'])
-            ->where('hora_desde', '<', $data['hora_fin'])
-            ->where('hora_fin', '>', $data['hora_inicio'])
-            ->whereHas('asignacion', function ($q) use ($data, $idAsignacionActual) {
-                $q->where('id_profesor', $data['id_profesor'])
-                    ->where('id_anio_lectivo', $data['id_anio_lectivo']);
-
-                if ($idAsignacionActual) {
-                    $q->where('id_asignacion', '!=', $idAsignacionActual);
-                }
-            })
-            ->with('asignacion.materia')
-            ->first();
-
-        if ($conflicto) {
-            $materiaConflicto = $conflicto->asignacion->materia->nombre;
-
-            return back()->withErrors([
-                'hora_inicio' => "El profesor ya tiene asignada \"{$materiaConflicto}\" el {$conflicto->dia_semana} de {$conflicto->hora_desde} a {$conflicto->hora_fin}, y se superpone con este horario.",
-            ])->withInput();
-        }
-
-        $asignacion = AsignacionProfesorMateria::updateOrCreate(
-            [
-                'id_profesor' => $data['id_profesor'],
-                'id_materia' => $data['id_materia'],
-                'id_anio_lectivo' => $data['id_anio_lectivo'],
-            ],
-            [
-                'fecha_asignacion' => now(),
-                'aula' => $data['aula'] ?? null,
-            ]
-        );
-
-        // Solo se reemplazan los horarios de los días que vienen en este envío
-        // — así se puede cargar un día con un horario y, en otro envío
-        // aparte, agregarle otro día con un horario distinto sin perder el
-        // primero (es el mismo profesor+materia+año, una sola asignación con
-        // varios bloques de día/hora).
-        $asignacion->horarios()->whereIn('dia_semana', $data['dias'])->delete();
-
-        foreach ($data['dias'] as $dia) {
-            HorarioAsignacion::create([
-                'id_asignacion' => $asignacion->id_asignacion,
-                'dia_semana' => $dia,
-                'hora_desde' => $data['hora_inicio'],
-                'hora_fin' => $data['hora_fin'],
-            ]);
-        }
-
-        return back()->with('status', 'Asignación guardada correctamente.');
-    }
-
-    public function destroyAsignacion(AsignacionProfesorMateria $asignacion): RedirectResponse
-    {
-        $asignacion->horarios()->delete();
-        $asignacion->delete();
-
-        return back()->with('status', 'Asignación eliminada.');
-    }
-
-    /**
-     * Quita un solo bloque de día/horario de una asignación (ej. solo el
-     * Viernes, dejando el Miércoles intacto). Si era el último que le
-     * quedaba, no tiene sentido una asignación sin ningún horario, así que
-     * se borra también.
-     */
-    public function destroyHorario(AsignacionProfesorMateria $asignacion, HorarioAsignacion $horario): RedirectResponse
-    {
-        abort_unless($horario->id_asignacion === $asignacion->id_asignacion, 404);
-
-        $horario->delete();
-
-        if ($asignacion->horarios()->doesntExist()) {
-            $asignacion->delete();
-
-            return back()->with('status', 'Se quitó el horario y, al no quedarle ninguno, se eliminó la asignación.');
-        }
-
-        return back()->with('status', 'Se quitó ese día de la asignación.');
-    }
 }
