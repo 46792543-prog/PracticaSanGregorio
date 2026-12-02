@@ -555,9 +555,29 @@ class AlumnoController extends Controller
 
         $idCondicionCursando = CondicionAlumno::where('nombre_condicion', 'Cursando')->value('id_condicion');
         $yaInscriptas = $persona->historialAlumno()->pluck('id_materia');
+        $idsNuevas = array_diff($data['materias'], $yaInscriptas->all());
+
+        // El bloqueo (correlativa pendiente, matrícula, documentación, etc.)
+        // es informativo en esta pantalla: secretaría puede inscribir igual
+        // en casos excepcionales (recursada, materias de otro año). Pero
+        // para que no pase desapercibido, exigimos una confirmación
+        // explícita antes de guardar si hay alguna materia bloqueada.
+        $materiasBloqueadas = Materia::whereIn('id_materia', $idsNuevas)
+            ->with(['anioCursada', 'requisitos'])
+            ->get()
+            ->map(fn (Materia $materia) => ['materia' => $materia, 'bloqueo' => $materia->bloqueoParaCursar($persona)])
+            ->filter(fn (array $item) => $item['bloqueo']);
+
+        if ($materiasBloqueadas->isNotEmpty() && ! $request->boolean('confirmar_bloqueo')) {
+            $detalle = $materiasBloqueadas->map(fn (array $item) => "{$item['materia']->nombre} ({$item['bloqueo']})")->implode(' · ');
+
+            return back()->withErrors([
+                'confirmar_bloqueo' => "Hay materias con bloqueo pendiente: {$detalle}. Tildá \"Confirmar inscripción igual\" para inscribirlas de todas formas.",
+            ])->withInput();
+        }
 
         $inscriptas = 0;
-        foreach (array_diff($data['materias'], $yaInscriptas->all()) as $idMateria) {
+        foreach ($idsNuevas as $idMateria) {
             HistorialAlumno::create([
                 'id_persona_alumno' => $persona->id_persona,
                 'id_materia' => $idMateria,
