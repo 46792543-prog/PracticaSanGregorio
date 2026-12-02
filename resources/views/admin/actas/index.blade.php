@@ -44,6 +44,23 @@
     </div>
 
     @if ($mesaSeleccionada)
+        <div class="sg-card sg-revelar mb-6">
+            <div class="sg-card__head">
+                <div class="sg-card__titulo">
+                    <span class="sg-chip sg-chip--chico sg-chip--verde"><x-sg.icono nombre="user-plus" /></span>
+                    <div><h3>Agregar alumno a esta mesa</h3><p>Para quien rindió pero no se anotó solo desde su cuenta — se agrega directo al acta por DNI</p></div>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('admin.actas.alumnos.store', $mesaSeleccionada) }}" class="flex flex-wrap items-end gap-3 p-6">
+                @csrf
+                <div>
+                    <label class="sg-label">DNI del alumno</label>
+                    <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="dni" required class="sg-input">
+                </div>
+                <button type="submit" class="sg-btn sg-btn--borde"><x-sg.icono nombre="plus" /> Agregar</button>
+            </form>
+        </div>
+
         <form method="POST" action="{{ route('admin.actas.cerrar', $mesaSeleccionada) }}">
             @csrf
             <div class="sg-revelar rounded-3xl bg-gradient-to-br from-slate-100 to-blue-50 p-3 sm:p-6 mb-6">
