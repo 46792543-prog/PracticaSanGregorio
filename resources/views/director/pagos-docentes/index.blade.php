@@ -93,12 +93,14 @@
                                 <button type="button" title="Editar pago" onclick="abrirPago(JSON.parse(this.dataset.pago))"
                                         data-pago="{{ json_encode(['id' => $pago->id_pago_docente, 'id_profesor' => $pago->id_profesor, 'periodo' => $pago->periodo->format('Y-m'), 'fecha_pago' => $pago->fecha_pago->toDateString(), 'monto' => (float) $pago->monto, 'id_metodo_pago_docente' => $pago->id_metodo_pago_docente, 'id_estado_pago_docente' => $pago->id_estado_pago_docente, 'observaciones' => $pago->observaciones]) }}"
                                         class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91] transition-colors"><x-sg.icono nombre="pencil" class="h-4 w-4" /></button>
-                                <form method="POST" action="{{ route('director.pagos-docentes.destroy', $pago) }}"
-                                      data-confirm="¿Eliminar el pago a {{ $pago->profesor->apellido }}, {{ $pago->profesor->nombre }}? Si estaba pagado, también se borra su egreso en caja.">
+                                <form id="form-eliminar-pago-{{ $pago->id_pago_docente }}" method="POST" action="{{ route('director.pagos-docentes.destroy', $pago) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" title="Eliminar pago" class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
+                                    <input type="hidden" name="motivo" data-campo-motivo-eliminar>
                                 </form>
+                                <button type="button" title="Eliminar pago"
+                                        onclick="abrirEliminarPago('form-eliminar-pago-{{ $pago->id_pago_docente }}', '{{ addslashes($pago->profesor->apellido) }}, {{ addslashes($pago->profesor->nombre) }}')"
+                                        class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
                             </div></td>
                         </tr>
                     @empty
@@ -227,6 +229,25 @@
             <div class="flex gap-3">
                 <button type="button" onclick="cerrarModal('modal-confirmar-pago')" class="sg-btn sg-btn--borde flex-1 justify-center">Cancelar</button>
                 <button type="button" onclick="confirmarPago()" class="sg-btn sg-btn--primario flex-1 justify-center"><x-sg.icono nombre="check" /> Sí, confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal: eliminar pago (motivo obligatorio, igual que al editar) --}}
+    <div id="modal-eliminar-pago" class="hidden fixed inset-0 bg-[#04153A]/50 backdrop-blur-sm z-[90] items-center justify-center p-4">
+        <div class="sg-modal bg-white rounded-3xl shadow-2xl ring-1 ring-slate-200/60 w-full max-w-sm p-6 text-center">
+            <span class="sg-chip sg-chip--amarillo mx-auto mb-3"><x-sg.icono nombre="alert" /></span>
+            <h3 class="font-display font-bold text-slate-800 mb-2">Eliminar pago</h3>
+            <p id="texto-eliminar-pago" class="text-sm text-slate-600 mb-5"></p>
+            <div class="text-left mb-5">
+                <label class="sg-label">¿Por qué se elimina este pago? *</label>
+                <textarea id="input-motivo-eliminar-pago" rows="2" maxlength="500"
+                          placeholder="Ej: se cargó el pago por error" class="sg-input w-full"></textarea>
+                <p id="error-motivo-eliminar-pago" class="hidden text-xs text-red-500 mt-1">Escribí el motivo (al menos 5 letras).</p>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" onclick="cerrarModal('modal-eliminar-pago')" class="sg-btn sg-btn--borde flex-1 justify-center">Cancelar</button>
+                <button type="button" onclick="confirmarEliminarPago()" class="sg-btn sg-btn--peligro flex-1 justify-center"><x-sg.icono nombre="trash" /> Sí, eliminar</button>
             </div>
         </div>
     </div>
@@ -453,6 +474,29 @@
             }
             if (!pagoEditando) motivo.value = ''; // al registrar no se manda motivo
             formPago.submit();
+        }
+
+        // Eliminar pago: motivo obligatorio, igual criterio que al editar.
+        let formAEliminar = null;
+
+        function abrirEliminarPago(idForm, nombreDocente) {
+            formAEliminar = document.getElementById(idForm);
+            document.getElementById('texto-eliminar-pago').textContent =
+                `¿Eliminar el pago a ${nombreDocente}? Si estaba pagado, también se borra su egreso en caja.`;
+            document.getElementById('input-motivo-eliminar-pago').value = '';
+            document.getElementById('error-motivo-eliminar-pago').classList.add('hidden');
+            abrirModal('modal-eliminar-pago');
+        }
+
+        function confirmarEliminarPago() {
+            const motivo = document.getElementById('input-motivo-eliminar-pago');
+            if (motivo.value.trim().length < 5) {
+                document.getElementById('error-motivo-eliminar-pago').classList.remove('hidden');
+                motivo.focus();
+                return;
+            }
+            formAEliminar.querySelector('[data-campo-motivo-eliminar]').value = motivo.value.trim();
+            formAEliminar.submit();
         }
 
         @if (! $errors->any() && request('nuevo'))
