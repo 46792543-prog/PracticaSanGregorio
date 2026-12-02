@@ -17,8 +17,8 @@
             <input type="hidden" name="_method" id="input-profesor-method" value="">
 
             {{-- Pestañas de los pasos --}}
-            <div class="grid grid-cols-3 gap-3 mb-2">
-                @foreach ([1 => 'Identidad', 2 => 'Contacto', 3 => 'Títulos y antigüedad'] as $n => $nombrePaso)
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-2">
+                @foreach ([1 => 'Identidad', 2 => 'Contacto', 3 => 'Títulos y antigüedad', 4 => 'Asignación'] as $n => $nombrePaso)
                     <button type="button" data-paso-tab="{{ $n }}" onclick="irAPaso({{ $n }})"
                             class="paso-tab flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left transition">
                         <span class="paso-num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-bold text-[#0B3D91]">{{ $n }}</span>
@@ -153,6 +153,72 @@
                 </div>
             </div>
 
+            {{-- PASO 4: Asignación (opcional) --}}
+            <div data-paso="4" class="hidden space-y-4">
+                <p class="text-xs text-slate-400">
+                    Opcional: asignale ahora las materias que va a dictar (se le paga por materia, según el precio configurado en Carreras → Materias). Si no carga nada acá, podés volver a Editar a este profesor más adelante para agregarle materias.
+                </p>
+
+                <div class="grid sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="sg-label">Año lectivo</label>
+                        <select name="id_anio_lectivo_asignacion" id="input-asignacion-anio-lectivo" class="sg-input w-full">
+                            @foreach ($aniosLectivos as $anio)
+                                <option value="{{ $anio->id_anio_lectivo }}" @selected(old('id_anio_lectivo_asignacion', $anioLectivo?->id_anio_lectivo) == $anio->id_anio_lectivo)>{{ $anio->anio }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="sg-label">Fecha de alta en la materia</label>
+                        <input type="date" name="fecha_alta_asignacion" id="input-asignacion-fecha-alta" value="{{ old('fecha_alta_asignacion', now()->toDateString()) }}" class="sg-input w-full">
+                    </div>
+                </div>
+
+                <div id="filas-asignacion" class="space-y-4"></div>
+
+                <button type="button" onclick="agregarFilaAsignacion()" class="sg-btn sg-btn--borde sg-btn--chico"><x-sg.icono nombre="plus" /> Agregar otra materia</button>
+            </div>
+
+            {{-- Modelo de una fila del Paso 4: el script la clona por cada materia que se agrega --}}
+            <template id="tpl-fila-asignacion">
+                <div data-fila-asignacion class="rounded-2xl border border-[#E3ECF7] bg-[#FBFDFF] p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Materia a asignar</p>
+                        <button type="button" data-quitar-fila title="Quitar esta materia" class="shrink-0 grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
+                    </div>
+
+                    <div class="grid sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="sg-label">Carrera</label>
+                            <select data-campo-carrera data-campo="id_carrera" class="sg-input w-full">
+                                <option value="">Elegir carrera...</option>
+                                @foreach ($carrerasAsignacion as $carrera)
+                                    <option value="{{ $carrera->id_carrera }}">{{ $carrera->nombre_carrera }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="sg-label">Materia</label>
+                            <select data-campo="id_materia" disabled class="sg-input w-full">
+                                <option value="">Primero elegí la carrera</option>
+                                @foreach ($materiasPorCarreraAsignacion->flatten() as $materia)
+                                    <option value="{{ $materia->id_materia }}" data-carrera="{{ $materia->id_carrera }}" hidden>{{ $materia->nombre }} · {{ $materia->anioCursada->nombre_anio }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <label class="sg-label">Tipo</label>
+                        <select data-campo="tipo" class="sg-input w-full">
+                            @foreach (\App\Models\AsignacionProfesorMateria::TIPOS as $tipo)
+                                <option value="{{ $tipo }}" @selected($tipo === 'Titular')>{{ $tipo }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            </template>
+
             <p id="error-paso" class="hidden text-sm text-red-600 mt-4"></p>
             <span id="editando-profesor-aviso" class="hidden sg-aviso sg-aviso--alerta text-xs mt-4"><span>Editando un profesor existente: al guardar se actualiza.</span></span>
 
@@ -285,6 +351,7 @@
                         </td>
                         <td>
                             <div class="flex items-center justify-end gap-1.5">
+                                <a href="{{ route('admin.profesores.show', $profesor) }}" class="sg-btn sg-btn--suave sg-btn--chico" title="Ver ficha"><x-sg.icono nombre="arrow-right" class="!h-4 !w-4" /> Ver ficha</a>
                                 <button type="button" class="sg-btn sg-btn--suave sg-btn--icono" title="Editar profesor" aria-label="Editar profesor"
                                         onclick='editarProfesor(@json($edicionProfesorPayload))'><x-sg.icono nombre="pencil" class="!h-4 !w-4" /></button>
                                 @if ($profesor->activo)
@@ -515,8 +582,9 @@
 
         // ---------- Pasos ----------
         let pasoActual = 1;
+        const TOTAL_PASOS = 4;
         function irAPaso(n) {
-            if (n < 1 || n > 3) return;
+            if (n < 1 || n > TOTAL_PASOS) return;
             pasoActual = n;
             document.querySelectorAll('[data-paso]').forEach(el => el.classList.toggle('hidden', Number(el.dataset.paso) !== n));
             document.querySelectorAll('[data-paso-tab]').forEach(tab => {
@@ -527,10 +595,10 @@
                 num.textContent = hecho ? '✓' : t;
                 num.className = 'paso-num grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold ' + (activo ? 'bg-white/20 text-white ring-2 ring-[#FFD54F]' : (hecho ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-[#0B3D91]'));
             });
-            document.getElementById('barra-pasos').style.width = (n / 3 * 100) + '%';
+            document.getElementById('barra-pasos').style.width = (n / TOTAL_PASOS * 100) + '%';
             document.getElementById('btn-paso-anterior').classList.toggle('invisible', n === 1);
-            document.getElementById('btn-paso-siguiente').classList.toggle('hidden', n === 3);
-            document.getElementById('input-profesor-submit').classList.toggle('hidden', n !== 3);
+            document.getElementById('btn-paso-siguiente').classList.toggle('hidden', n === TOTAL_PASOS);
+            document.getElementById('input-profesor-submit').classList.toggle('hidden', n !== TOTAL_PASOS);
             document.getElementById('error-paso').classList.add('hidden');
         }
 
@@ -581,7 +649,7 @@
         }
         function siguientePaso() { if (pasoValido(pasoActual)) irAPaso(pasoActual + 1); }
         document.getElementById('form-profesor').addEventListener('submit', function (e) {
-            for (const n of [1, 2, 3]) { if (!pasoValido(n)) { e.preventDefault(); irAPaso(n); pasoValido(n); return; } }
+            for (const n of [1, 2, 3, 4]) { if (!pasoValido(n)) { e.preventDefault(); irAPaso(n); pasoValido(n); return; } }
         });
 
         // ---------- Provincia y localidad ----------
@@ -862,6 +930,40 @@
             document.getElementById('tarjeta-profesor').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
+        // ---------- Paso 4: Asignación ----------
+        const contenedorFilasAsignacion = document.getElementById('filas-asignacion');
+        const plantillaFilaAsignacion = document.getElementById('tpl-fila-asignacion');
+        let indiceFilaAsignacion = 0;
+
+        function agregarFilaAsignacion(valores = {}) {
+            const fila = plantillaFilaAsignacion.content.firstElementChild.cloneNode(true);
+            const idx = indiceFilaAsignacion++;
+            fila.querySelectorAll('[data-campo]').forEach(el => { el.name = `asignaciones[${idx}][${el.dataset.campo}]`; });
+
+            const selectCarrera = fila.querySelector('[data-campo-carrera]');
+            const selectMateria = fila.querySelector('[data-campo="id_materia"]');
+
+            function filtrarMateriasDeFila() {
+                const carrera = selectCarrera.value;
+                selectMateria.disabled = !carrera;
+                selectMateria.options[0].textContent = carrera ? 'Elegir materia...' : 'Primero elegí la carrera';
+                [...selectMateria.options].slice(1).forEach(o => { o.hidden = o.dataset.carrera !== carrera; });
+                if (selectMateria.selectedOptions[0]?.hidden) selectMateria.value = '';
+            }
+
+            selectCarrera.addEventListener('change', filtrarMateriasDeFila);
+            fila.querySelector('[data-quitar-fila]').addEventListener('click', () => fila.remove());
+
+            contenedorFilasAsignacion.appendChild(fila);
+
+            // Restaurar valores (al reabrir con errores del servidor).
+            if (valores.id_carrera) { selectCarrera.value = valores.id_carrera; filtrarMateriasDeFila(); }
+            if (valores.id_materia) selectMateria.value = valores.id_materia;
+            if (valores.tipo) fila.querySelector('[data-campo="tipo"]').value = valores.tipo;
+
+            return fila;
+        }
+
         function cancelarEdicionProfesor() {
             const form = document.getElementById('form-profesor');
             form.reset();
@@ -877,6 +979,8 @@
             document.getElementById('titulo-form-profesor').textContent = 'Agregar nuevo profesor';
             document.getElementById('input-profesor-submit').innerHTML = 'Guardar docente';
             document.getElementById('editando-profesor-aviso').classList.add('hidden');
+            contenedorFilasAsignacion.innerHTML = '';
+            agregarFilaAsignacion();
             irAPaso(1);
         }
 
@@ -941,21 +1045,18 @@
                 }
                 (viejo.id_especialidad || []).forEach(id => { const c = document.querySelector(`#input-profesor-especialidad input[value="${id}"]`); if (c) c.checked = true; });
                 (viejo.titulos || []).forEach(id => { const o = document.querySelector(`#input-profesor-titulo option[value="${id}"]`); if (o) agregarChipTitulo(id, o.textContent); });
+                if (viejo.id_anio_lectivo_asignacion) document.getElementById('input-asignacion-anio-lectivo').value = viejo.id_anio_lectivo_asignacion;
+                if (viejo.fecha_alta_asignacion) document.getElementById('input-asignacion-fecha-alta').value = viejo.fecha_alta_asignacion;
+                const filasViejas = Object.values(viejo.asignaciones || {});
+                filasViejas.forEach(fila => agregarFilaAsignacion(fila));
+                if (! filasViejas.length) agregarFilaAsignacion();
                 const errores = @json($errors->keys());
-                const pasoDe = c => (['telefono', 'direccion', 'id_localidad'].includes(c) ? 2 : (['titulos', 'id_especialidad', 'fecha_ingreso'].some(x => c.startsWith(x)) ? 3 : 1));
+                const pasoDe = c => (['telefono', 'direccion', 'id_localidad'].includes(c) ? 2 : (['titulos', 'id_especialidad', 'fecha_ingreso'].some(x => c.startsWith(x)) ? 3 : (c.startsWith('asignaciones') || c.includes('_asignacion') ? 4 : 1)));
                 if (errores.length) irAPaso(Math.min(...errores.map(pasoDe)));
+            @else
+                agregarFilaAsignacion();
             @endif
         });
     </script>
-
-    {{-- Las materias de cada profesor ahora se manejan en Designaciones --}}
-    <a href="{{ route('admin.designaciones.index') }}" class="sg-card sg-revelar flex items-center gap-4 p-5 hover:shadow-lg transition-shadow">
-        <span class="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-[#0B3D91]"><x-sg.icono nombre="document-check" class="h-5 w-5" /></span>
-        <span class="flex-1">
-            <span class="block font-display font-bold text-slate-800">Designaciones</span>
-            <span class="block text-sm text-slate-500">Qué materia dicta cada profesor, con sus horas cátedra, tipo y fechas.</span>
-        </span>
-        <x-sg.icono nombre="arrow-right" class="h-5 w-5 text-[#0B3D91]" />
-    </a>
 
 @endsection
