@@ -11,6 +11,7 @@
             'cuota_vencida' => ['icono' => 'banknotes', 'tono' => 'rojo', 'etiqueta' => 'Cuota vencida'],
             'baja_alumno' => ['icono' => 'user-minus', 'tono' => 'amarillo', 'etiqueta' => 'Baja de alumno'],
             'baja_profesor' => ['icono' => 'briefcase', 'tono' => 'amarillo', 'etiqueta' => 'Baja de profesor'],
+            'practica_sin_requisito' => ['icono' => 'cap', 'tono' => 'rojo', 'etiqueta' => 'Práctica sin requisito'],
         ];
         $hayCuotas = collect($alertas->items())->contains('tipo', 'cuota_vencida');
     @endphp

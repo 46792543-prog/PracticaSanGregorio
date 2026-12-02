@@ -51,6 +51,7 @@ class CursadaController extends Controller
                 ->map(fn (Materia $materia) => [
                     'materia' => $materia,
                     'bloqueo' => $materia->bloqueoParaCursar($alumno),
+                    'aviso' => $materia->avisoParaCursar($alumno),
                 ]);
         }
 

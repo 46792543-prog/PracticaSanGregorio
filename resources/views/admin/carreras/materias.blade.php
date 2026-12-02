@@ -46,6 +46,9 @@
                                 'horas_catedra' => $materia->horas_catedra,
                                 'cupof' => $materia->cupof,
                                 'es_taller' => $materia->es_taller,
+                                'requiere_anios_previos_aprobados' => $materia->requiere_anios_previos_aprobados,
+                                'limite_aprobacion_dia' => $materia->limite_aprobacion_dia,
+                                'limite_aprobacion_mes' => $materia->limite_aprobacion_mes,
                             ];
                         @endphp
                         <tr class="{{ $materia->activa ? '' : 'opacity-50' }}">
@@ -62,6 +65,7 @@
                                     <span class="sg-badge sg-badge--amarillo sg-badge--sin-punto">Sin cargar</span>
                                 @endif
                                 @if ($materia->es_taller)<span class="sg-badge sg-badge--azul sg-badge--sin-punto mt-1">Práctica</span>@endif
+                                @if ($materia->requiere_anios_previos_aprobados)<span class="sg-badge sg-badge--amarillo sg-badge--sin-punto mt-1" title="Para cursarla tiene que tener aprobadas todas las materias de años anteriores">Años previos aprobados hasta {{ $materia->limite_aprobacion_texto }}</span>@endif
                                 @if ($materia->cupof)<span class="block text-xs text-slate-400">CUPOF {{ $materia->cupof }}</span>@endif
                             </td>
                             <td>
@@ -159,6 +163,33 @@
                     </label>
                 </div>
             </div>
+            {{-- Requisito de práctica: años anteriores aprobados hasta una fecha --}}
+            <div class="sm:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <label class="flex items-start gap-2 text-sm cursor-pointer">
+                    <input type="checkbox" name="requiere_anios_previos_aprobados" value="1" id="input-materia-requisito" class="h-4 w-4 rounded shrink-0 mt-0.5" onchange="mostrarRequisitoPractica()">
+                    <span><strong>Exigir todas las materias de años anteriores APROBADAS</strong>
+                        <span class="block text-xs text-slate-500">Final aprobado, promoción o equivalencia (regular no alcanza). El alumno se puede inscribir a principio de año, pero si a la fecha límite le falta alguna, ya no puede cursarla y tiene que recursar. Pensado para las prácticas.</span></span>
+                </label>
+                <div id="bloque-limite-aprobacion" class="mt-3 flex flex-wrap items-end gap-3 hidden">
+                    <div>
+                        <label class="sg-label">DÍA LÍMITE</label>
+                        <select name="limite_aprobacion_dia" id="input-materia-limite-dia" class="sg-input w-24">
+                            @for ($d = 1; $d <= 31; $d++)
+                                <option value="{{ $d }}" @selected($d === 31)>{{ $d }}</option>
+                            @endfor
+                        </select>
+                    </div>
+                    <div>
+                        <label class="sg-label">MES LÍMITE</label>
+                        <select name="limite_aprobacion_mes" id="input-materia-limite-mes" class="sg-input w-40">
+                            @foreach ([1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'] as $n => $mes)
+                                <option value="{{ $n }}" @selected($n === 7)>{{ $mes }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <p class="text-xs text-slate-500 pb-3">de cada año lectivo (ej. 31 de julio).</p>
+                </div>
+            </div>
             <div class="sm:col-span-6 flex items-center gap-3">
                 <span id="editando-materia-aviso" class="hidden sg-badge sg-badge--amarillo mr-auto">Editando una materia existente — al guardar se actualizará.</span>
                 <button type="button" onclick="cancelarEdicionMateria()" class="sg-btn sg-btn--borde">Limpiar</button>
@@ -183,6 +214,10 @@
             document.getElementById('input-materia-horas').value = materia.horas_catedra ?? '';
             document.getElementById('input-materia-cupof').value = materia.cupof ?? '';
             document.getElementById('input-materia-taller').checked = !!materia.es_taller;
+            document.getElementById('input-materia-requisito').checked = !!materia.requiere_anios_previos_aprobados;
+            document.getElementById('input-materia-limite-dia').value = materia.limite_aprobacion_dia ?? 31;
+            document.getElementById('input-materia-limite-mes').value = materia.limite_aprobacion_mes ?? 7;
+            mostrarRequisitoPractica();
             mostrarHorasReloj();
             document.getElementById('input-materia-submit').textContent = 'Guardar cambios';
             document.getElementById('titulo-form-materia').textContent = 'Editar materia';
@@ -200,9 +235,14 @@
             texto.textContent = '= ' + [h ? h + ' h' : '', r ? r + ' min' : ''].filter(Boolean).join(' ') + ' reloj por semana';
         }
 
+        function mostrarRequisitoPractica() {
+            document.getElementById('bloque-limite-aprobacion').classList.toggle('hidden', !document.getElementById('input-materia-requisito').checked);
+        }
+
         function cancelarEdicionMateria() {
             const form = document.getElementById('form-materia');
             form.reset();
+            mostrarRequisitoPractica();
             form.action = rutaGuardarMateria;
             document.getElementById('input-materia-method').value = '';
             document.getElementById('input-materia-orden').value = ordenSiguienteMateria;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\EmailValido;
 use App\Models\DocumentoRequisito;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class PerfilController extends Controller
             'fecha_nacimiento' => ['nullable', 'date'],
             'telefono' => ['nullable', 'string', 'max:15', 'regex:/^[0-9+\-\s()]+$/'],
             'direccion' => ['nullable', 'string', 'max:35', 'regex:/^[\pL0-9\s]+$/u'],
-            'email' => ['required', 'email', 'max:25', Rule::unique('usuario', 'email')->ignore($usuario->id_usuario, 'id_usuario')],
+            'email' => ['required', new EmailValido, 'max:25', Rule::unique('usuario', 'email')->ignore($usuario->id_usuario, 'id_usuario')],
         ]);
 
         $email = $datos['email'];

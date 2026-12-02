@@ -67,7 +67,7 @@
                     </div>
                     <div class="sm:col-span-2">
                         <label class="sg-label" for="email">Email de contacto</label>
-                        <input type="email" id="email" maxlength="25" name="email" value="{{ old('email', $alumno->usuario->email) }}" required class="sg-input w-full">
+                        <input type="email" data-validar-email id="email" maxlength="25" name="email" value="{{ old('email', $alumno->usuario->email) }}" required class="sg-input w-full">
                         @error('email')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>

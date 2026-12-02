@@ -48,6 +48,7 @@ class AlertaController extends Controller
                 'cuota_vencida' => 'Cuotas vencidas',
                 'baja_alumno' => 'Bajas de alumnos',
                 'baja_profesor' => 'Bajas de profesores',
+                'practica_sin_requisito' => 'Prácticas sin requisito',
             ],
         ]);
     }

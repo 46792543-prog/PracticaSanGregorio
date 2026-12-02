@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Rules\EmailValido;
 use App\Http\Controllers\Controller;
 use App\Mail\ClaveInicialMail;
 use App\Models\AnioCursada;
@@ -303,12 +304,8 @@ class AlumnoController extends Controller
             'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            // email:rfc,dns → además del formato, verifica que el dominio
-            // (lo que va después de la @) exista y reciba correo. Frena
-            // errores de tipeo como "gmial.com" o dominios inventados.
-            'email' => ['required', 'email:rfc,dns', 'max:100', Rule::unique('usuario', 'email')],
-        ], [
-            'email.email' => 'El correo no es válido o su dominio no existe (revisá lo que va después de la @).',
+            // EmailValido: formato real (no "1@gmail"), errores de tipeo y que el dominio reciba correo.
+            'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')],
         ]);
 
         session([self::SESSION_KEY . '.personales' => $datos]);
@@ -529,6 +526,7 @@ class AlumnoController extends Controller
             ->map(fn (Materia $materia) => [
                 'materia' => $materia,
                 'bloqueo' => $materia->bloqueoParaCursar($persona),
+                'aviso' => $materia->avisoParaCursar($persona),
                 'yaCursando' => $persona->historialAlumno->firstWhere('id_materia', $materia->id_materia),
             ]);
 

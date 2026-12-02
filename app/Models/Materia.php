@@ -28,12 +28,18 @@ class Materia extends Model
         'horas_catedra',
         'cupof',
         'es_taller',
+        'requiere_anios_previos_aprobados',
+        'limite_aprobacion_dia',
+        'limite_aprobacion_mes',
     ];
 
     protected $casts = [
         'activa' => 'boolean',
         'horas_catedra' => 'integer',
         'es_taller' => 'boolean',
+        'requiere_anios_previos_aprobados' => 'boolean',
+        'limite_aprobacion_dia' => 'integer',
+        'limite_aprobacion_mes' => 'integer',
     ];
 
     // Una hora cátedra dura 40 minutos.
@@ -258,6 +264,108 @@ class Materia extends Model
     }
 
     /**
+     * Requisito de práctica: materias de los años ANTERIORES del mismo plan
+     * que el alumno todavía no tiene aprobadas (final, promoción o
+     * equivalencia; regular no alcanza). Cuenta lo aprobado en otro plan de
+     * la carrera (misma materia del catálogo). Vacío si no aplica o cumple.
+     */
+    public function materiasPreviasSinAprobar(Persona $alumno): \Illuminate\Support\Collection
+    {
+        if (! $this->requiere_anios_previos_aprobados) {
+            return collect();
+        }
+
+        $previas = self::with('nombreMateria')
+            ->where('id_plan_estudio', $this->id_plan_estudio)
+            ->where('id_anio_cursada', '<', $this->id_anio_cursada)
+            ->where('activa', true)
+            ->orderBy('id_anio_cursada')->orderBy('numero_orden')
+            ->get();
+
+        if ($previas->isEmpty()) {
+            return collect();
+        }
+
+        $nombresAprobados = $alumno->historialAlumno()
+            ->with('condicion', 'materia')
+            ->whereHas('materia', fn ($q) => $q->where('id_carrera', $this->id_carrera))
+            ->get()
+            ->filter(fn ($h) => CondicionAlumno::esAprobada($h->condicion?->nombre_condicion))
+            ->pluck('materia.id_nombre_materia')
+            ->unique();
+
+        return $previas->reject(fn (Materia $m) => $nombresAprobados->contains($m->id_nombre_materia))->values();
+    }
+
+    /** Fecha límite del requisito de práctica en un año dado (null si no tiene requisito). */
+    public function fechaLimiteAprobacion(int $anio): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->requiere_anios_previos_aprobados || ! $this->limite_aprobacion_mes || ! $this->limite_aprobacion_dia) {
+            return null;
+        }
+
+        $mes = \Illuminate\Support\Carbon::create($anio, $this->limite_aprobacion_mes, 1);
+
+        return $mes->day(min($this->limite_aprobacion_dia, $mes->daysInMonth))->endOfDay();
+    }
+
+    /** "31/07" para mostrar en pantalla. */
+    public function getLimiteAprobacionTextoAttribute(): ?string
+    {
+        return $this->limite_aprobacion_mes && $this->limite_aprobacion_dia
+            ? sprintf('%02d/%02d', $this->limite_aprobacion_dia, $this->limite_aprobacion_mes)
+            : null;
+    }
+
+    /**
+     * Estado del requisito de práctica para el alumno en el año lectivo activo:
+     * null si no aplica o ya lo cumple; si no, ['vencido' => bool, 'fecha' => Carbon|null, 'faltan' => Collection].
+     * Sin fecha límite cargada, se exige tenerlas aprobadas al inscribirse.
+     */
+    public function estadoRequisitoPractica(Persona $alumno): ?array
+    {
+        $faltan = $this->materiasPreviasSinAprobar($alumno);
+
+        if ($faltan->isEmpty()) {
+            return null;
+        }
+
+        $anio = AnioLectivo::activo()?->anio ?? (int) now()->year;
+        $fecha = $this->fechaLimiteAprobacion((int) $anio);
+
+        return [
+            'vencido' => $fecha === null || now()->greaterThan($fecha),
+            'fecha' => $fecha,
+            'faltan' => $faltan,
+        ];
+    }
+
+    /**
+     * Aviso (no bloquea) para la práctica antes de la fecha límite: se puede
+     * inscribir, pero si no aprueba lo que le falta a tiempo, la pierde.
+     */
+    public function avisoParaCursar(Persona $alumno): ?string
+    {
+        $estado = $this->estadoRequisitoPractica($alumno);
+
+        if (! $estado || $estado['vencido']) {
+            return null;
+        }
+
+        return 'Inscripción condicional: tiene que tener aprobadas hasta el ' . $estado['fecha']->format('d/m/Y')
+            . ' todas las materias de años anteriores. Le falta: ' . self::listarNombres($estado['faltan']) . '.';
+    }
+
+    private static function listarNombres(\Illuminate\Support\Collection $materias): string
+    {
+        $nombres = $materias->map(fn (Materia $m) => $m->nombre)->filter();
+
+        return $nombres->count() > 5
+            ? $nombres->take(5)->implode(', ') . ' y ' . ($nombres->count() - 5) . ' más'
+            : $nombres->implode(', ');
+    }
+
+    /**
      * Motivo por el que el alumno no puede inscribirse a cursar esta materia
      * todavía, o null si no tiene ningún bloqueo. Se usa tanto en el
      * autoservicio del alumno como en la pantalla de secretaría (ahí solo se
@@ -291,6 +399,14 @@ class Materia extends Model
 
         if ($requisito = $this->correlativaFaltanteParaCursar($alumno)) {
             return "Correlativa pendiente: {$requisito->nombre}";
+        }
+
+        // Práctica: todas las materias de años anteriores aprobadas a la fecha límite.
+        if (($estado = $this->estadoRequisitoPractica($alumno)) && $estado['vencido']) {
+            return ($estado['fecha']
+                    ? 'Venció el plazo (' . $estado['fecha']->format('d/m/Y') . ') para tener aprobadas todas las materias de años anteriores'
+                    : 'Tiene que tener aprobadas todas las materias de años anteriores')
+                . '. Le falta: ' . self::listarNombres($estado['faltan']) . '.';
         }
 
         if ($alumno->superaLimiteDeuda($this->id_carrera)) {

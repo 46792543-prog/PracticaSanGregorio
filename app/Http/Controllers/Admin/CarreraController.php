@@ -164,7 +164,13 @@ class CarreraController extends Controller
                 Rule::unique('materia', 'cupof')->where('id_plan_estudio', $plan->id_plan_estudio),
             ],
             'es_taller' => ['nullable', 'boolean'],
+            // Requisito de práctica: años anteriores aprobados hasta una fecha (día/mes).
+            'requiere_anios_previos_aprobados' => ['nullable', 'boolean'],
+            'limite_aprobacion_dia' => ['nullable', 'required_if:requiere_anios_previos_aprobados,1', 'integer', 'between:1,31'],
+            'limite_aprobacion_mes' => ['nullable', 'required_if:requiere_anios_previos_aprobados,1', 'integer', 'between:1,12'],
         ], [
+            'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
+            'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
             'horas_catedra.required' => 'Cargá las horas cátedra semanales de la materia.',
             'horas_catedra.max' => 'Una materia no puede tener más de 30 horas cátedra semanales.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
@@ -184,6 +190,7 @@ class CarreraController extends Controller
             'horas_catedra' => $data['horas_catedra'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
+            ...$this->datosRequisitoPractica($request),
             'version_plan' => (string) $plan->anio_desde,
         ]);
 
@@ -210,7 +217,13 @@ class CarreraController extends Controller
                     ->ignore($materia->id_materia, 'id_materia'),
             ],
             'es_taller' => ['nullable', 'boolean'],
+            // Requisito de práctica: años anteriores aprobados hasta una fecha (día/mes).
+            'requiere_anios_previos_aprobados' => ['nullable', 'boolean'],
+            'limite_aprobacion_dia' => ['nullable', 'required_if:requiere_anios_previos_aprobados,1', 'integer', 'between:1,31'],
+            'limite_aprobacion_mes' => ['nullable', 'required_if:requiere_anios_previos_aprobados,1', 'integer', 'between:1,12'],
         ], [
+            'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
+            'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
             'horas_catedra.required' => 'Cargá las horas cátedra semanales de la materia.',
             'horas_catedra.max' => 'Una materia no puede tener más de 30 horas cátedra semanales.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
@@ -230,9 +243,22 @@ class CarreraController extends Controller
             'horas_catedra' => $data['horas_catedra'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
+            ...$this->datosRequisitoPractica($request),
         ]);
 
         return back()->with('status', 'Materia actualizada correctamente.');
+    }
+
+    // Sin el requisito tildado no se guarda fecha límite.
+    private function datosRequisitoPractica(Request $request): array
+    {
+        $requiere = $request->boolean('requiere_anios_previos_aprobados');
+
+        return [
+            'requiere_anios_previos_aprobados' => $requiere,
+            'limite_aprobacion_dia' => $requiere ? $request->integer('limite_aprobacion_dia') : null,
+            'limite_aprobacion_mes' => $requiere ? $request->integer('limite_aprobacion_mes') : null,
+        ];
     }
 
     public function bajaMateria(Carrera $carrera, Materia $materia): RedirectResponse

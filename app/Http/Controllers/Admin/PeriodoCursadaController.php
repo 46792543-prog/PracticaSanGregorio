@@ -55,9 +55,12 @@ class PeriodoCursadaController extends Controller
                         'id_anio_cursada' => $anioCursada->id_anio_cursada,
                     ])
                     : null,
+                // La carrera puede tener varios planes (viejo y nuevo) con la
+                // misma materia: se muestra una sola vez por nombre.
                 'materias' => $materias->where('id_periodo', $periodo->id_periodo)
                     ->where('id_anio_cursada', $anioCursada->id_anio_cursada)
                     ->sortBy('numero_orden')
+                    ->unique('id_nombre_materia')
                     ->values(),
             ]);
 
