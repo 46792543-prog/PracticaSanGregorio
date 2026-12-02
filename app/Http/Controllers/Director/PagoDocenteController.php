@@ -95,9 +95,17 @@ class PagoDocenteController extends Controller
     }
 
     // Eliminar un pago, junto con su egreso en el Libro de Caja (si tenía).
-    public function destroy(PagoDocente $pago): RedirectResponse
+    // Motivo obligatorio: queda guardado en Auditoría junto con la baja.
+    public function destroy(Request $request, PagoDocente $pago): RedirectResponse
     {
+        $motivo = $request->validate(['motivo' => ['required', 'string', 'min:5', 'max:500']], [
+            'motivo.required' => 'Indicá el motivo de la eliminación del pago.',
+            'motivo.min' => 'El motivo es muy corto: contá brevemente por qué se elimina.',
+        ])['motivo'];
+
         $pago->movimientoCaja?->delete();
+
+        Auditor::conMotivo($motivo);
         $pago->delete();
 
         return back()->with('status', 'Se eliminó el pago al docente.');
