@@ -331,9 +331,12 @@
 
     <div class="grid lg:grid-cols-3 gap-6 mb-6" data-sg-escalonar>
         <div class="sg-card p-5">
-            <div class="flex items-center gap-3 mb-4">
-                <span class="sg-chip sg-chip--chico sg-chip--azul"><x-sg.icono nombre="user" /></span>
-                <h3 class="font-display font-bold text-slate-800 text-sm">Datos personales</h3>
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <span class="sg-chip sg-chip--chico sg-chip--azul"><x-sg.icono nombre="user" /></span>
+                    <h3 class="font-display font-bold text-slate-800 text-sm">Datos personales</h3>
+                </div>
+                <button type="button" onclick="document.getElementById('panel-editar-datos').classList.toggle('hidden')" class="sg-link text-xs shrink-0"><x-sg.icono nombre="pencil" class="!h-3.5 !w-3.5" /> Editar</button>
             </div>
             <dl class="text-sm space-y-3">
                 <div class="flex justify-between gap-3"><dt class="text-slate-400 flex items-center gap-2"><x-sg.icono nombre="mail" class="h-4 w-4" /> Email</dt><dd class="text-slate-700 font-medium truncate">{{ $alumno->usuario->email ?? '—' }}</dd></div>
@@ -341,11 +344,56 @@
                 <div class="flex justify-between gap-3"><dt class="text-slate-400 flex items-center gap-2"><x-sg.icono nombre="calendar" class="h-4 w-4" /> Nacimiento</dt><dd class="text-slate-700 font-medium">{{ \App\Support\FechaEsp::corta($alumno->fecha_nacimiento) }}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-slate-400 flex items-center gap-2"><x-sg.icono nombre="map" class="h-4 w-4" /> Localidad</dt><dd class="text-slate-700 font-medium">{{ $alumno->localidad ?? '—' }}</dd></div>
             </dl>
+
+            {{-- Edición de datos personales y correo (ej. cuenta perdida o correo mal ingresado) --}}
+            <div id="panel-editar-datos" class="{{ $errors->hasAny(['nombre', 'apellido', 'dni', 'email']) ? '' : 'hidden' }} mt-4 pt-4 border-t border-slate-100">
+                <form method="POST" action="{{ route('admin.alumnos.datos.update', $alumno) }}" id="form-editar-datos" class="space-y-3">
+                    @csrf @method('PUT')
+                    <div>
+                        <label class="sg-label" for="editar-nombre">Nombre *</label>
+                        <input type="text" id="editar-nombre" data-solo="letras" data-max-len="50" maxlength="50" name="nombre" value="{{ old('nombre', $alumno->nombre) }}" required class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-apellido">Apellido *</label>
+                        <input type="text" id="editar-apellido" data-solo="letras" data-max-len="50" maxlength="50" name="apellido" value="{{ old('apellido', $alumno->apellido) }}" required class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-dni">DNI *</label>
+                        <input type="text" id="editar-dni" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="dni" value="{{ old('dni', $alumno->dni) }}" required class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-email">Email *</label>
+                        <input type="email" data-validar-email id="editar-email" maxlength="100" name="email" value="{{ old('email', $alumno->usuario->email ?? '') }}" required class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-telefono">Teléfono</label>
+                        <input type="text" id="editar-telefono" data-solo="telefono" data-max-len="15" maxlength="15" name="telefono" value="{{ old('telefono', $alumno->telefono) }}" class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-fecha_nacimiento">Fecha de nacimiento</label>
+                        <input type="date" id="editar-fecha_nacimiento" name="fecha_nacimiento" value="{{ old('fecha_nacimiento', optional($alumno->fecha_nacimiento)->format('Y-m-d')) }}" class="sg-input w-full">
+                    </div>
+                    <div>
+                        <label class="sg-label" for="editar-localidad">Localidad</label>
+                        <input type="text" id="editar-localidad" data-max-len="50" maxlength="50" name="localidad" value="{{ old('localidad', $alumno->localidad) }}" class="sg-input w-full">
+                    </div>
+                    <p id="aviso-editar-codigo" class="hidden text-xs text-slate-500">Solo cambiaste el email: en vez de guardar directo, mandale un código al correo nuevo para que confirme el acceso (útil si perdió la cuenta anterior).</p>
+                    <div class="flex justify-end pt-1 gap-2">
+                        <button type="submit" name="accion" value="guardar" id="btn-editar-guardar" class="sg-btn sg-btn--azul sg-btn--chico"><x-sg.icono nombre="check" /> Guardar</button>
+                        <button type="submit" name="accion" value="enviar_codigo" id="btn-editar-codigo" class="hidden sg-btn sg-btn--primario sg-btn--chico"><x-sg.icono nombre="mail" /> Enviar código</button>
+                    </div>
+                </form>
+            </div>
         </div>
         <div class="sg-card p-5">
-            <div class="flex items-center gap-3 mb-4">
-                <span class="sg-chip sg-chip--chico sg-chip--amarillo"><x-sg.icono nombre="cap" /></span>
-                <h3 class="font-display font-bold text-slate-800 text-sm">Situación académica</h3>
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <span class="sg-chip sg-chip--chico sg-chip--amarillo"><x-sg.icono nombre="cap" /></span>
+                    <h3 class="font-display font-bold text-slate-800 text-sm">Situación académica</h3>
+                </div>
+                @if ($inscripcion)
+                    <button type="button" onclick="document.getElementById('panel-editar-situacion').classList.toggle('hidden')" class="sg-link text-xs shrink-0"><x-sg.icono nombre="pencil" class="!h-3.5 !w-3.5" /> Editar</button>
+                @endif
             </div>
             <dl class="text-sm space-y-2.5">
                 <div class="flex justify-between"><dt class="text-slate-400">Año de ingreso</dt><dd class="text-slate-700 font-medium">{{ $anioIngreso ?? '—' }}</dd></div>
@@ -358,6 +406,43 @@
                     </span>
                 </dd></div>
             </dl>
+
+            @if ($inscripcion)
+                {{-- Corrección de año lectivo, año que cursa y turno cargados por error --}}
+                <div id="panel-editar-situacion" class="{{ $errors->hasAny(['anio_cursada_id', 'anio_lectivo_id', 'turno_cursada_id']) ? '' : 'hidden' }} mt-4 pt-4 border-t border-slate-100">
+                    <form method="POST" action="{{ route('admin.alumnos.situacion-academica.update', $alumno) }}" class="space-y-3">
+                        @csrf @method('PUT')
+                        <input type="hidden" name="id_carrera" value="{{ $idCarrera }}">
+                        <div>
+                            <label class="sg-label" for="editar-anio-lectivo">Año lectivo *</label>
+                            <select id="editar-anio-lectivo" name="anio_lectivo_id" required class="sg-input w-full">
+                                @foreach ($aniosLectivos as $anio)
+                                    <option value="{{ $anio->id_anio_lectivo }}" @selected(old('anio_lectivo_id', $inscripcion->id_anio_lectivo) == $anio->id_anio_lectivo)>{{ $anio->anio }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="sg-label" for="editar-anio-cursada">Año que cursa *</label>
+                            <select id="editar-anio-cursada" name="anio_cursada_id" required class="sg-input w-full">
+                                @foreach ($aniosCursada as $anio)
+                                    <option value="{{ $anio->id_anio_cursada }}" @selected(old('anio_cursada_id', $inscripcion->id_anio_cursada) == $anio->id_anio_cursada)>{{ $anio->nombre_anio }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="sg-label" for="editar-turno">Turno *</label>
+                            <select id="editar-turno" name="turno_cursada_id" required class="sg-input w-full">
+                                @foreach ($turnos as $turno)
+                                    <option value="{{ $turno->id_turno_cursada }}" @selected(old('turno_cursada_id', $inscripcion->id_turno_cursada) == $turno->id_turno_cursada)>{{ $turno->nombre_turno }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="flex justify-end pt-1">
+                            <button type="submit" class="sg-btn sg-btn--azul sg-btn--chico"><x-sg.icono nombre="check" /> Guardar</button>
+                        </div>
+                    </form>
+                </div>
+            @endif
         </div>
         <div class="sg-card p-5">
             <div class="flex items-center gap-3 mb-4">
@@ -454,6 +539,9 @@
     </x-sg.tarjeta>
 
     <x-sg.tarjeta titulo="Historial académico" subtitulo="Solo consulta — para cargar o corregir una materia, usá 'Cargar historial previo' desde Alumnos" icono="book" class="mb-6" :cuerpo="false">
+        <x-slot:acciones>
+            <a href="{{ route('admin.alumnos.historial.pdf', [$alumno, 'carrera' => $idCarrera]) }}" target="_blank" class="sg-btn sg-btn--borde sg-btn--chico"><x-sg.icono nombre="download" /> Exportar a PDF</a>
+        </x-slot:acciones>
         <div class="px-5 pt-4 pb-3 grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm border-b border-slate-100">
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Carrera</dt><dd class="text-slate-700 font-medium text-right">{{ $inscripcion?->carrera?->nombre_carrera ?? '—' }}</dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Resolución del plan de estudios</dt><dd class="text-slate-700 font-medium text-right">{{ $inscripcion?->carrera?->resolucion_ministerial ?? '—' }}</dd></div>
@@ -574,6 +662,37 @@
             }
             carrera.addEventListener('change', filtrar);
             filtrar();
+        })();
+
+        // Editar datos: si lo ÚNICO que cambió es el email, en vez de "Guardar"
+        // se ofrece "Enviar código" (manda al correo nuevo el mismo código de
+        // "Recuperar contraseña"), para el caso típico de un alumno que perdió
+        // el acceso a su cuenta vieja. Si además cambió otra cosa, se guarda derecho.
+        (function () {
+            const form = document.getElementById('form-editar-datos');
+            if (!form) return;
+            const campos = ['nombre', 'apellido', 'dni', 'telefono', 'fecha_nacimiento', 'localidad', 'email'];
+            const btnGuardar = document.getElementById('btn-editar-guardar');
+            const btnCodigo = document.getElementById('btn-editar-codigo');
+            const aviso = document.getElementById('aviso-editar-codigo');
+
+            function actualizar() {
+                const cambiados = campos.filter((c) => {
+                    const el = form.querySelector(`[name="${c}"]`);
+                    return el && el.value !== el.defaultValue;
+                });
+                const soloEmail = cambiados.length === 1 && cambiados[0] === 'email';
+                btnCodigo.classList.toggle('hidden', !soloEmail);
+                btnGuardar.classList.toggle('hidden', soloEmail);
+                aviso.classList.toggle('hidden', !soloEmail);
+            }
+
+            form.addEventListener('input', actualizar);
+            btnCodigo.addEventListener('click', () => {
+                form.dataset.confirm = `Se le va a mandar un código de acceso al correo nuevo (${form.querySelector('[name="email"]').value}). Avisale que lo tiene que ingresar en "Recuperar contraseña" para poner una clave nueva.\n\n¿Confirmás el envío?`;
+            });
+            btnGuardar.addEventListener('click', () => { delete form.dataset.confirm; });
+            actualizar();
         })();
     </script>
 @endsection
