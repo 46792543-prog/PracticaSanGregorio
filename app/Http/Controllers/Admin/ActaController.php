@@ -7,8 +7,11 @@ use App\Models\Acta;
 use App\Models\Carrera;
 use App\Models\CondicionAlumno;
 use App\Models\DetalleActa;
+use App\Models\EstadoInscripcion;
 use App\Models\HistorialAlumno;
+use App\Models\InscripcionMesa;
 use App\Models\MesaExamen;
+use App\Models\Persona;
 use App\Models\TipoActa;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -59,6 +62,43 @@ class ActaController extends Controller
     {
         return view('admin.actas.show', $this->cargarDatosMesa($mesa));// muestra el detalle del acta, con los campos para cargar notas y resultados
         }
+
+    /**
+     * Carga manual a mano por DNI: para alumnos que rindieron pero no se
+     * anotaron solos desde su cuenta (se los acepta directo, sin pasar por
+     * la cola de aprobación de "Inscripciones a mesas").
+     */
+    public function agregarAlumno(Request $request, MesaExamen $mesa): RedirectResponse
+    {
+        $data = $request->validate([
+            'dni' => ['required', 'digits:8'],
+        ]);
+
+        $mesa->load('materia');
+
+        $persona = Persona::whereHas('usuario.rol', fn ($q) => $q->where('nombre_rol', 'Alumno'))
+            ->where('dni', $data['dni'])
+            ->first();
+
+        if (! $persona) {
+            return back()->withErrors(['dni' => 'No se encontró ningún alumno con ese DNI.']);
+        }
+
+        $cursaEsaCarrera = $persona->inscripcionesCarrera()->where('id_carrera', $mesa->materia->id_carrera)->exists();
+
+        if (! $cursaEsaCarrera) {
+            return back()->withErrors(['dni' => "{$persona->apellido}, {$persona->nombre} (DNI {$persona->dni}) no está inscripto en la carrera de esta materia."]);
+        }
+
+        $idEstadoAceptado = EstadoInscripcion::where('nombre_estado', 'Aceptado')->value('id_estado_inscripcion');
+
+        $inscripcion = InscripcionMesa::firstOrNew(['id_mesa' => $mesa->id_mesa, 'id_persona_alumno' => $persona->id_persona]);
+        $inscripcion->fecha_inscripcion ??= now();
+        $inscripcion->id_estado_inscripcion = $idEstadoAceptado;
+        $inscripcion->save();
+
+        return back()->with('status', "Se agregó a {$persona->apellido}, {$persona->nombre} (DNI {$persona->dni}) al acta de esta mesa.");
+    }
 
     public function pdf(MesaExamen $mesa): Response
     {
