@@ -125,18 +125,14 @@ class PagoDocenteController extends Controller
             'observaciones' => ['nullable', 'string', 'max:255'],
         ]);
 
-        // El monto no se escribe: sale de las horas cátedra designadas del docente
-        // en ese mes (horas semanales × 4 × valor de la hora según el tipo).
+        // El monto no se escribe: sale de las materias designadas del docente
+        // en ese mes (suma del precio mensual configurado de cada una).
         $liquidacion = LiquidacionDocente::calcular((int) $data['id_profesor'], Carbon::parse($data['periodo'] . '-01'));
         if ($liquidacion['detalle']->isEmpty()) {
-            throw ValidationException::withMessages(['id_profesor' => 'Este docente no tiene horas cátedra designadas en ese mes: no hay monto para liquidar.']);
+            throw ValidationException::withMessages(['id_profesor' => 'Este docente no tiene materias designadas en ese mes: no hay monto para liquidar.']);
         }
-        if ($liquidacion['tipos_sin_valor']->isNotEmpty()) {
-            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el valor de la hora cátedra para: ' . $liquidacion['tipos_sin_valor']->join(', ') . ' (en Liquidación de horas).']);
-        }
-
-        if ($liquidacion['total'] <= 0) {
-            throw ValidationException::withMessages(['id_profesor' => 'Las inasistencias injustificadas cubren todas sus horas del mes: no hay monto para pagar.']);
+        if ($liquidacion['materias_sin_precio']->isNotEmpty()) {
+            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el precio mensual de: ' . $liquidacion['materias_sin_precio']->join(', ') . ' (en Carreras → Materias).']);
         }
 
         $data['periodo'] .= '-01';
