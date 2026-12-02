@@ -29,6 +29,7 @@
                         <th>Período</th>
                         <th>Régimen</th>
                         <th>Hs. cátedra</th>
+                        <th>Precio/mes</th>
                         <th>Estado</th>
                         <th></th>
                     </tr>
@@ -44,6 +45,7 @@
                                 'id_periodo' => $materia->id_periodo,
                                 'id_regimen' => $materia->id_regimen,
                                 'horas_catedra' => $materia->horas_catedra,
+                                'precio_mensual' => $materia->precio_mensual,
                                 'cupof' => $materia->cupof,
                                 'es_taller' => $materia->es_taller,
                                 'requiere_anios_previos_aprobados' => $materia->requiere_anios_previos_aprobados,
@@ -68,6 +70,13 @@
                                 @if ($materia->requiere_anios_previos_aprobados)<span class="sg-badge sg-badge--amarillo sg-badge--sin-punto mt-1" title="Para cursarla tiene que tener aprobadas todas las materias de años anteriores">Años previos aprobados hasta {{ $materia->limite_aprobacion_texto }}</span>@endif
                                 @if ($materia->cupof)<span class="block text-xs text-slate-400">CUPOF {{ $materia->cupof }}</span>@endif
                             </td>
+                            <td class="whitespace-nowrap">
+                                @if ($materia->precio_mensual !== null)
+                                    <span class="font-semibold text-emerald-700">$ {{ number_format($materia->precio_mensual, 0, ',', '.') }}</span>
+                                @else
+                                    <span class="sg-badge sg-badge--amarillo sg-badge--sin-punto">Sin cargar</span>
+                                @endif
+                            </td>
                             <td>
                                 <span class="sg-badge {{ $materia->activa ? 'sg-badge--verde' : 'sg-badge--rojo' }}">
                                     {{ $materia->activa ? 'Activa' : 'Dada de baja' }}
@@ -91,7 +100,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="8"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
+                        <tr><td colspan="9"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -143,13 +152,21 @@
                     @endforeach
                 </select>
             </div>
-            {{-- Horas cátedra (1 h cátedra = 40 min), CUPOF y práctica --}}
-            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
+            {{-- Horas cátedra (1 h cátedra = 40 min), precio por mes, CUPOF y práctica --}}
+            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-4 gap-4 items-start">
                 <div class="flex flex-col">
                     <label class="sg-label">HS. CÁTEDRA *</label>
                     <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="2" data-max-valor="30" name="horas_catedra" id="input-materia-horas" required placeholder="Ej: 4"
                            oninput="mostrarHorasReloj()" class="sg-input w-full h-12">
                     <p id="texto-horas-reloj" class="text-xs text-slate-400 mt-1">Semanales · 1 h cátedra = 40 min</p>
+                </div>
+                <div class="flex flex-col">
+                    <label class="sg-label">PRECIO POR MES *</label>
+                    <div class="flex items-center gap-1">
+                        <span class="text-slate-400">$</span>
+                        <input data-miles data-max-valor="10000000" name="precio_mensual" id="input-materia-precio" required placeholder="Ej: 60.000" class="sg-input w-full h-12">
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Lo que se le paga al docente por dictarla</p>
                 </div>
                 <div class="flex flex-col">
                     <label class="sg-label">CUPOF *</label>
@@ -159,7 +176,7 @@
                     <label class="sg-label invisible" aria-hidden="true">.</label>
                     <label class="flex h-12 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs leading-snug cursor-pointer has-[:checked]:border-[#0B3D91] has-[:checked]:bg-blue-50">
                         <input type="checkbox" name="es_taller" value="1" id="input-materia-taller" class="h-4 w-4 rounded shrink-0">
-                        <span><strong>Es práctica</strong> <span class="text-slate-400">— las horas se pueden repartir entre varios docentes</span></span>
+                        <span><strong>Es práctica</strong> <span class="text-slate-400">— puede tener varios docentes</span></span>
                     </label>
                 </div>
             </div>
@@ -212,6 +229,7 @@
             document.getElementById('input-materia-periodo').value = materia.id_periodo;
             document.getElementById('input-materia-regimen').value = materia.id_regimen;
             document.getElementById('input-materia-horas').value = materia.horas_catedra ?? '';
+            sgMiles(document.getElementById('input-materia-precio'), materia.precio_mensual);
             document.getElementById('input-materia-cupof').value = materia.cupof ?? '';
             document.getElementById('input-materia-taller').checked = !!materia.es_taller;
             document.getElementById('input-materia-requisito').checked = !!materia.requiere_anios_previos_aprobados;
