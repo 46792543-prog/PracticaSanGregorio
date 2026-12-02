@@ -340,7 +340,7 @@
 
         document.getElementById('input-pago-periodo').addEventListener('change', () => { actualizarProfesoresDisponibles(); calcularMonto(); });
 
-        // Monto bloqueado: lo pide al servidor según las horas cátedra del docente en ese mes.
+        // Monto bloqueado: lo pide al servidor según las materias designadas del docente en ese mes.
         let montoCalculado = null;
         async function calcularMonto() {
             const profesor = document.getElementById('input-pago-profesor').value;
@@ -352,25 +352,21 @@
             input.value = '';
             document.getElementById('boton-detalle-monto').disabled = true;
             detalle.className = 'text-xs text-slate-400 mt-1';
-            if (!profesor || !periodo) { detalle.textContent = 'Horas semanales × 4 × valor de la hora cátedra, menos inasistencias injustificadas.'; return; }
+            if (!profesor || !periodo) { detalle.textContent = 'Suma del precio mensual configurado de cada materia que dicta.'; return; }
 
             detalle.textContent = 'Calculando...';
             try {
-                const r = await fetch(`{{ route('director.liquidacion-horas.calcular') }}?profesor=${profesor}&periodo=${periodo}`, { headers: { Accept: 'application/json' } });
+                const r = await fetch(`{{ route('director.liquidacion-materias.calcular') }}?profesor=${profesor}&periodo=${periodo}`, { headers: { Accept: 'application/json' } });
                 const liq = await r.json();
                 if (!r.ok) throw new Error();
                 if (!liq.detalle.length) {
-                    detalle.textContent = 'Este docente no tiene horas cátedra designadas en ese mes.';
-                } else if (liq.tipos_sin_valor.length) {
-                    detalle.textContent = 'Falta cargar el valor de la hora cátedra para: ' + liq.tipos_sin_valor.join(', ') + ' (en Liquidación de horas).';
-                } else if (liq.total <= 0) {
-                    detalle.textContent = 'Las inasistencias injustificadas cubren todas sus horas del mes: no hay monto para pagar.';
+                    detalle.textContent = 'Este docente no tiene materias designadas en ese mes.';
+                } else if (liq.materias_sin_precio.length) {
+                    detalle.textContent = 'Falta cargar el precio mensual de: ' + liq.materias_sin_precio.join(', ') + ' (en Carreras → Materias).';
                 } else {
                     montoCalculado = liq.total;
                     input.value = pesos(liq.total);
-                    detalle.textContent = liq.horas_falta
-                        ? `Incluye descuento de ${liq.horas_falta} h por inasistencias. Tocá el ojito para ver el detalle.`
-                        : 'Sin descuentos por inasistencias en este período. Tocá el ojito para ver el detalle.';
+                    detalle.textContent = 'Tocá el ojito para ver el detalle por materia.';
                     detalle.className = 'text-xs text-emerald-600 mt-1';
                     armarDetalleMonto(liq, pesos);
                     document.getElementById('boton-detalle-monto').disabled = false;
@@ -384,7 +380,7 @@
         }
         actualizarProfesoresDisponibles();
 
-        // Detalle del monto (ventana del ojito): por materia horas, valor, inasistencias y descuento.
+        // Detalle del monto (ventana del ojito): precio de cada materia designada.
         function armarDetalleMonto(liq, pesos) {
             const docente = document.getElementById('input-pago-profesor').selectedOptions[0]?.dataset.nombreBase ?? '';
             const [anio, mes] = document.getElementById('input-pago-periodo').value.split('-');
@@ -394,21 +390,10 @@
                 <div class="rounded-2xl border border-slate-200 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div><p class="font-semibold text-slate-800">${d.materia}</p><p class="text-xs text-slate-400">${d.carrera ?? ''} · ${d.tipo}</p></div>
-                        <p class="font-display font-bold text-[#0B3D91] whitespace-nowrap">${pesos(d.subtotal)}</p>
+                        <p class="font-display font-bold text-[#0B3D91] whitespace-nowrap">${pesos(d.precio)}</p>
                     </div>
-                    <div class="mt-2 text-sm text-slate-600 space-y-0.5">
-                        <p>${d.horas_semanales} h semanales × 4 = <strong>${d.horas_mes} h</strong> en el mes</p>
-                        <p>${d.horas_mes} h × ${pesos(d.valor_hora)} (hora cátedra ${d.tipo} · ${d.carrera ?? ''}) = <strong>${pesos(d.bruto)}</strong></p>
-                        ${d.horas_falta ? `<p class="text-red-600">− ${d.horas_falta} h de inasistencias × ${pesos(d.valor_hora)} = <strong>− ${pesos(d.descuento)}</strong></p>` : ''}
-                    </div>
-                    ${d.faltas.length ? `<div class="mt-2 border-t border-slate-100 pt-2 text-xs space-y-0.5">
-                        <p class="font-bold uppercase tracking-wider text-slate-400">Inasistencias</p>
-                        ${d.faltas.map(f => `<p class="${f.justificada ? 'text-slate-400' : 'text-red-600'}">${f.fecha} · ${f.horas} h · ${f.tipo} — ${f.justificada ? 'no descuenta' : 'descuenta'}</p>`).join('')}
-                    </div>` : ''}
                 </div>`).join('');
             document.getElementById('detalle-monto-totales').innerHTML = `
-                <div class="flex justify-between text-slate-600"><span>Total horas cátedra (${liq.horas_mes} h)</span><span>${pesos(liq.bruto)}</span></div>
-                <div class="flex justify-between ${liq.descuento ? 'text-red-600' : 'text-slate-400'}"><span>Descuento por inasistencias (${liq.horas_falta} h)</span><span>− ${pesos(liq.descuento)}</span></div>
                 <div class="flex justify-between border-t border-slate-200 pt-2 font-display font-extrabold text-lg text-[#0B3D91]"><span>Monto a pagar</span><span>${pesos(liq.total)}</span></div>`;
         }
 
