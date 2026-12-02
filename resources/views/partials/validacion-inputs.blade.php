@@ -157,6 +157,49 @@
     });
 </script>
 <script>
+    // Email (input con data-validar-email): mismas reglas que App\Rules\EmailValido
+    // (menos la consulta DNS, que la hace el servidor). Muestra debajo por qué no sirve
+    // y no deja enviar el formulario hasta corregirlo.
+    function sgErrorEmail(email) {
+        email = email.trim().toLowerCase();
+        if (email === '') return '';
+        if (/\s/.test(email)) return 'El correo no puede tener espacios.';
+        var arrobas = (email.match(/@/g) || []).length;
+        if (arrobas === 0) return 'Al correo le falta la @ (ej: juan.perez@gmail.com).';
+        if (arrobas > 1) return 'El correo tiene más de una @.';
+        var partes = email.split('@'), usuario = partes[0], dominio = partes[1];
+        if (usuario.length < 3) return 'Antes de la @ tiene que haber al menos 3 caracteres (ej: juan.perez@gmail.com).';
+        if (!/^[a-z0-9._+-]+$/.test(usuario)) return 'Antes de la @ solo se permiten letras sin tilde, números, punto, guion, guion bajo o +.';
+        if (usuario[0] === '.' || usuario.slice(-1) === '.' || usuario.indexOf('..') > -1) return 'Antes de la @ el punto no puede ir al principio, al final ni dos seguidos.';
+        if (dominio === '') return 'Falta el dominio después de la @ (ej: @gmail.com).';
+        if (dominio.indexOf('.') === -1) return 'Falta la terminación del dominio: "@' + dominio + '" no está completo (ej: @' + dominio + '.com).';
+        if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(dominio)) return 'El dominio después de la @ no es válido (ej: gmail.com, hotmail.com, instituto.edu.ar).';
+        var tipeos = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com',
+            'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.comm': 'gmail.com', 'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmail.co': 'hotmail.com',
+            'hotmail.con': 'hotmail.com', 'hotamil.com': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.co': 'outlook.com', 'outlook.con': 'outlook.com',
+            'yahooo.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com' };
+        if (tipeos[dominio]) return '¿Quisiste decir @' + tipeos[dominio] + '? "@' + dominio + '" parece un error de tipeo.';
+        return '';
+    }
+    function sgRevisarEmail(el, mostrar) {
+        var error = sgErrorEmail(el.value);
+        el.setCustomValidity(error);
+        var aviso = el._sgAviso;
+        if (!aviso) {
+            aviso = el._sgAviso = document.createElement('p');
+            aviso.className = 'mt-1 text-xs font-medium text-red-600';
+            el.insertAdjacentElement('afterend', aviso);
+        }
+        if (mostrar || !error) aviso.textContent = error;
+        el.style.borderColor = error && mostrar ? '#f87171' : '';
+    }
+    // Mientras escribe solo se borra el aviso si ya lo corrigió; al salir del campo se muestra el error.
+    document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input[data-validar-email]')) sgRevisarEmail(e.target, !!e.target._sgAviso && e.target._sgAviso.textContent !== ''); });
+    document.addEventListener('blur', function (e) { if (e.target.matches && e.target.matches('input[data-validar-email]')) sgRevisarEmail(e.target, true); }, true);
+    // Si intenta guardar con el correo mal, se muestra el motivo.
+    document.addEventListener('invalid', function (e) { if (e.target.matches && e.target.matches('input[data-validar-email]')) sgRevisarEmail(e.target, true); }, true);
+</script>
+<script>
     // En los campos de número (montos, notas, días), la ruedita del mouse
     // cambia el valor de a un "step": si después de escribir 250000 se
     // scrollea la página con el cursor encima, queda 249999.99 sin que nadie

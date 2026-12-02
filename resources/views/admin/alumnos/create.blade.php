@@ -41,7 +41,7 @@
                 </div>
                 <div class="mb-6">
                     <label class="sg-label">EMAIL *</label>
-                    <input type="email" maxlength="100" name="email" value="{{ old('email', $datos['email'] ?? '') }}" required placeholder="alumno@email.com"
+                    <input type="email" data-validar-email maxlength="100" name="email" value="{{ old('email', $datos['email'] ?? '') }}" required placeholder="alumno@email.com"
                            class="sg-input w-full">
                 </div>
                 <p class="text-xs text-slate-400 mb-6">El resto de los datos personales (fecha de nacimiento, contacto, domicilio, etc.) los va a completar el alumno desde su propio portal, en "Mi ficha de inscripción".</p>

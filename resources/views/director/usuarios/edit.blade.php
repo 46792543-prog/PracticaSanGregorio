@@ -30,7 +30,7 @@
             </div>
             <div class="mb-4">
                 <label class="block text-xs font-semibold text-slate-500 mb-1">EMAIL *</label>
-                <input type="email" maxlength="100" name="email" value="{{ old('email', $usuario->email) }}" required placeholder="usuario@email.com"
+                <input type="email" data-validar-email maxlength="100" name="email" value="{{ old('email', $usuario->email) }}" required placeholder="usuario@email.com"
                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D8C]">
             </div>
             <div class="mb-6">

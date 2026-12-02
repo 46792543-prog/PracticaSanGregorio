@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Rules\EmailValido;
 use App\Http\Controllers\Controller;
 use App\Models\AnioLectivo;
 use App\Models\AsignacionProfesorMateria;
@@ -94,7 +95,7 @@ class ProfesorController extends Controller
             'dni' => ['required', 'digits:8', 'unique:persona,dni'],
             'nombre' => ['required', 'string', 'max:25', 'regex:/^[\pL\s\'-]+$/u'],
             'apellido' => ['required', 'string', 'max:25', 'regex:/^[\pL\s\'-]+$/u'],
-            'email' => ['nullable', 'email', 'max:25', 'unique:profesor,email'],
+            'email' => ['nullable', new EmailValido, 'max:25', 'unique:profesor,email'],
             'id_especialidad' => ['required', 'array', 'min:1'],
             'id_especialidad.*' => ['exists:especialidad_profesor,id_especialidad'],
         ] + $this->reglasFicha(null), $this->mensajesFicha());
@@ -123,7 +124,7 @@ class ProfesorController extends Controller
             'dni' => ['required', 'digits:8', 'unique:persona,dni,' . $profesor->id_persona . ',id_persona'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            'email' => ['nullable', 'email', 'max:100', 'unique:profesor,email,' . $profesor->id_profesor . ',id_profesor'],
+            'email' => ['nullable', new EmailValido, 'max:100', 'unique:profesor,email,' . $profesor->id_profesor . ',id_profesor'],
             'id_especialidad' => ['required', 'array', 'min:1'],
             'id_especialidad.*' => ['exists:especialidad_profesor,id_especialidad'],
         ] + $this->reglasFicha($profesor ?? null), $this->mensajesFicha());
