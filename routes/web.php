@@ -232,6 +232,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::get('/mesas/{mesa}/acta/pdf', [ActaController::class, 'pdf'])->name('mesas.acta.pdf');
     Route::post('/actas/{mesa}/cerrar', [ActaController::class, 'cerrar'])->name('actas.cerrar');
     Route::post('/actas/{mesa}/alumnos', [ActaController::class, 'agregarAlumno'])->name('actas.alumnos.store');
+    Route::delete('/actas/{mesa}/alumnos/{inscripcion}', [ActaController::class, 'quitarAlumno'])->name('actas.alumnos.destroy');
 
     Route::get('/inscripciones', [InscripcionAdminController::class, 'index'])->name('inscripciones.index');
     Route::put('/inscripciones/{inscripcionMesa}', [InscripcionAdminController::class, 'actualizar'])->name('inscripciones.actualizar');
@@ -268,11 +269,6 @@ Route::prefix('director')->name('director.')->middleware(['auth', 'director'])->
     Route::get('/configuracion-cuotas', [ConfiguracionCuotaController::class, 'index'])->name('configuracion-cuotas.index');
     Route::post('/configuracion-cuotas', [ConfiguracionCuotaController::class, 'store'])->name('configuracion-cuotas.store');
     Route::delete('/configuracion-cuotas/{configuracion}', [ConfiguracionCuotaController::class, 'destroy'])->name('configuracion-cuotas.destroy');
-    // Cuotas de Recursantes: precio por cantidad de materias, por año y carrera.
-    Route::get('/tarifas-recursantes', [\App\Http\Controllers\Director\TarifaRecursanteController::class, 'index'])->name('tarifas-recursantes.index');
-    Route::post('/tarifas-recursantes', [\App\Http\Controllers\Director\TarifaRecursanteController::class, 'store'])->name('tarifas-recursantes.store');
-    Route::put('/tarifas-recursantes/{tarifa}', [\App\Http\Controllers\Director\TarifaRecursanteController::class, 'update'])->name('tarifas-recursantes.update');
-    Route::delete('/tarifas-recursantes/{tarifa}', [\App\Http\Controllers\Director\TarifaRecursanteController::class, 'destroy'])->name('tarifas-recursantes.destroy');
     Route::post('/configuracion-cuotas/aumentos', [ConfiguracionCuotaController::class, 'storeAumento'])->name('configuracion-cuotas.aumentos.store');
     Route::put('/configuracion-cuotas/aumentos/{aumento}', [ConfiguracionCuotaController::class, 'updateAumento'])->name('configuracion-cuotas.aumentos.update');
     Route::delete('/configuracion-cuotas/aumentos/{aumento}', [ConfiguracionCuotaController::class, 'destroyAumento'])->name('configuracion-cuotas.aumentos.destroy');

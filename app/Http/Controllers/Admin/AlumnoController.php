@@ -174,7 +174,7 @@ class AlumnoController extends Controller
             ->count();
         $porcentajeAvance = $totalMateriasPlan > 0 ? (int) round($materiasAprobadasTotal / $totalMateriasPlan * 100) : 0;
 
-        $montoActualCuota = ConfiguracionCuota::de(CorteActivo::id(), $idCarrera)?->montoVigente();
+        $montoActualCuota = ConfiguracionCuota::de(CorteActivo::id(), $idCarrera, $persona->inscripcionCarreraActiva($idCarrera)?->id_turno_cursada)?->montoVigente();
 
         return view('admin.alumnos.show', [
             'alumno' => $persona,

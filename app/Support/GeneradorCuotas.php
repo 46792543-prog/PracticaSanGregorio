@@ -6,17 +6,14 @@ use App\Models\CondicionAlumno;
 use App\Models\ConfiguracionCuota;
 use App\Models\CuotaAlumno;
 use App\Models\InscripcionCarrera;
-use App\Models\TarifaRecursante;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Genera la cuota de cada mes del período (mes_desde a mes_hasta) para los
  * alumnos activos de la carrera de la configuración. No duplica las que ya
- * existen. La usan Configuración de Cuotas y Cuotas de Recursantes.
+ * existen. La usa Configuración de Cuotas.
  *
- *  - Regular: precio de Configuración de Cuotas (con sus aumentos).
- *  - Recursante: precio de su tabla, según cuántas materias cursa. Si no hay
- *    precio cargado para esa cantidad, no se le genera.
+ *  - Regular y Recursante: mismo precio de Configuración de Cuotas (con sus aumentos).
  *  - Cursada completa: no se le genera (paga solo el mes en que rinde, a mano).
  * También se usa para un alumno solo (paraAlumno), así el que se inscribe
  * después de guardada la configuración igual tiene sus cuotas.
@@ -33,7 +30,7 @@ class GeneradorCuotas
         return InscripcionCarrera::where('id_persona_alumno', $idPersona)
             ->whereHas('estadoInscripcion', fn ($q) => $q->where('nombre_estado', 'Activo'))
             ->get()
-            ->sum(fn ($i) => ($config = ConfiguracionCuota::de($i->id_anio_lectivo, $i->id_carrera)) ? self::generar($config, $idPersona) : 0);
+            ->sum(fn ($i) => ($config = ConfiguracionCuota::de($i->id_anio_lectivo, $i->id_carrera, $i->id_turno_cursada)) ? self::generar($config, $idPersona) : 0);
     }
 
     public static function generar(ConfiguracionCuota $configuracion, ?int $idPersona = null): int
@@ -57,6 +54,9 @@ class GeneradorCuotas
             ->mapWithKeys(fn ($c) => ["{$c->id_persona_alumno}-{$c->id_mes}" => true]);
         $meses = range($configuracion->mes_desde, $configuracion->mes_hasta);
 
+        // Solo a quien esta configuración (y no otra más específica de su turno) le corresponde.
+        $inscripciones = $inscripciones->filter(fn ($i) => $configuracion->aplicaA($i));
+
         // A cada alumno solo le faltan los meses que no tiene; si no le falta ninguno, ni se lo mira.
         $inscripciones = $inscripciones->filter(fn ($i) => collect($meses)->contains(fn ($m) => ! isset($existentes["{$i->id_persona_alumno}-{$m}"])));
 
@@ -65,14 +65,6 @@ class GeneradorCuotas
                 $condicion = $inscripcion->condicion?->nombre_condicion;
 
                 if ($condicion === CondicionAlumno::CURSADA_COMPLETA) {
-                    continue;
-                }
-
-                $montoRecursante = $condicion === CondicionAlumno::RECURSANTE
-                    ? TarifaRecursante::montoPara($inscripcion->personaAlumno, $anio->id_anio_lectivo, $configuracion->id_carrera)
-                    : null;
-
-                if ($condicion === CondicionAlumno::RECURSANTE && $montoRecursante === null) {
                     continue;
                 }
 
@@ -89,7 +81,7 @@ class GeneradorCuotas
                     ]))->fill([
                         'concepto' => $configuracion->concepto,
                         'fecha_vencimiento' => ConfiguracionCuota::fechaVencimiento($anio->anio, $mes, $configuracion->dia_vencimiento),
-                        'monto' => $montoRecursante ?? $configuracion->montoACobrar($mes),
+                        'monto' => $configuracion->montoACobrar($mes),
                         'recargo' => 0,
                         'mora_aplicada' => false,
                         'pagado' => false,

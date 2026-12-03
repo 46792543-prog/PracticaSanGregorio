@@ -488,18 +488,6 @@ class GuiaAsistente
                 'nota' => 'El aumento rige desde su mes en adelante: los meses anteriores se cobran al precio viejo aunque se paguen después. Las cuotas pagadas no se tocan.',
             ],
             [
-                'id' => 'cuotas-recursantes',
-                'titulo' => 'Configurar las cuotas de recursantes',
-                'panel' => self::DIRECCION,
-                'ruta' => 'director.tarifas-recursantes.index',
-                'claves' => ['recursante', 'recursantes', 'recursa', 'recursar', 'cuota recursante', 'precio recursante'],
-                'pasos' => [
-                    'Elegí el año lectivo, la carrera y la cantidad de materias que recursa.',
-                    'Cargá el monto de la cuota para esa cantidad y tocá Guardar precio.',
-                ],
-                'nota' => 'El sistema cuenta cuántas materias cursa cada recursante y le cobra el precio de esa cantidad.',
-            ],
-            [
                 'id' => 'configuracion-matricula',
                 'titulo' => 'Configurar y cobrar la matrícula',
                 'panel' => self::DIRECCION,
