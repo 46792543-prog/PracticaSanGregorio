@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  *  - Materia práctica: puede tener varios docentes.
  *  - Tipo (Titular / Interino / Suplente / Provisional), alta, baja prevista y resolución.
  * La institución paga por materia dictada (ver Materia::precio_mensual,
- * configurado en Carreras → Materias) — la designación en sí no lleva horas ni horario.
+ * configurado en Liquidación por materia) — la designación en sí no lleva horas ni horario.
  */
 class DesignacionController extends Controller
 {
