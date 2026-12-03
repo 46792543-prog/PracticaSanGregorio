@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Director;
 use App\Http\Controllers\Controller;
 use App\Models\AnioLectivo;
 use App\Models\ConceptoCaja;
-use App\Models\CondicionAlumno;
 use App\Models\ConfiguracionCuota;
 use App\Models\ConfiguracionMatricula;
 use App\Models\CuotaAlumno;
@@ -14,7 +13,6 @@ use App\Models\MedioPago;
 use App\Models\Mes;
 use App\Models\MovimientoCaja;
 use App\Models\Persona;
-use App\Models\TarifaRecursante;
 use App\Models\TipoMovimiento;
 use App\Models\Usuario;
 use App\Support\GeneradorCuotas;
@@ -77,25 +75,26 @@ class CuotaController extends Controller
         // La pantalla trabaja solo con las cuotas de esa carrera.
         $persona?->setRelation('cuotas', $persona->cuotas->where('id_carrera', $idCarrera)->values());
 
-        $corteActivo = CorteActivo::actual();
-        $montoActual = ConfiguracionCuota::de($corteActivo?->id_anio_lectivo, $idCarrera)?->montoVigente();
+        // Turno de ESTE alumno en esta carrera: si tiene una configuración de
+        // cuota propia de su turno se usa esa, si no la general (ver ConfiguracionCuota::de).
+        $turnoAlumno = $persona?->inscripcionCarreraActiva($idCarrera)?->id_turno_cursada;
 
-        // Regular / Recursante / Cursada completa: al recursante y al de
-        // cursada completa no se les generan cuotas solas — se les cargan
-        // desde "Generar cuotas" de esta pantalla. Al recursante el monto no
-        // se le precarga: depende de cuántas materias cursa.
+        $corteActivo = CorteActivo::actual();
+        $montoActual = ConfiguracionCuota::de($corteActivo?->id_anio_lectivo, $idCarrera, $turnoAlumno)?->montoVigente();
+
+        // Cursada completa: no se le generan cuotas solas — se le cargan
+        // desde "Generar cuotas" de esta pantalla.
         $condicionAlumno = $persona?->condicionInscripcion($idCarrera);
 
         // Para que "Generar cuota nueva" autocomplete monto/concepto/día de
         // vencimiento con lo cargado en Configuración de Cuotas, por cada
-        // año lectivo (el formulario permite elegir cualquiera, no solo el activo).
-        $configuracionesCuotaPorAnio = ConfiguracionCuota::with('aumentos', 'anioLectivo')->where('id_carrera', $idCarrera)->get()
-            ->keyBy('id_anio_lectivo')
+        // año lectivo (el formulario permite elegir cualquiera, no solo el activo) —
+        // la que le corresponde a ESTE alumno según su turno.
+        $configuracionesCuotaPorAnio = ConfiguracionCuota::where('id_carrera', $idCarrera)->pluck('id_anio_lectivo')->unique()
+            ->mapWithKeys(fn ($idAnio) => [$idAnio => ConfiguracionCuota::de($idAnio, $idCarrera, $turnoAlumno)])
+            ->filter()
             ->map(fn (ConfiguracionCuota $c) => [
-                // Recursante: precio de su tabla según cuántas materias cursa.
-                'monto' => $condicionAlumno === CondicionAlumno::RECURSANTE
-                    ? TarifaRecursante::montoPara($persona, $c->id_anio_lectivo, $idCarrera)
-                    : $c->montoVigente(),
+                'monto' => $c->montoVigente(),
                 'dia_vencimiento' => $c->dia_vencimiento,
                 'concepto' => $c->concepto,
             ]);
@@ -156,8 +155,9 @@ class CuotaController extends Controller
         $persona = Persona::find($request->input('persona_id'));
         $idCarrera = (int) $request->input('id_carrera');
         $respetaPeriodo = ! $persona?->tieneCursadaCompleta($idCarrera);
+        $turnoAlumno = $persona?->inscripcionCarreraActiva($idCarrera)?->id_turno_cursada;
 
-        $configuracion = ConfiguracionCuota::de($request->integer('id_anio_lectivo'), $idCarrera);
+        $configuracion = ConfiguracionCuota::de($request->integer('id_anio_lectivo'), $idCarrera, $turnoAlumno);
         $mesDesde = $configuracion?->mes_desde ?? 3;
         $mesHasta = $configuracion?->mes_hasta ?? 12;
         // Tope del importe: lo que vale hoy la cuota del mes más avanzado de
@@ -166,11 +166,6 @@ class CuotaController extends Controller
         $montoMaximo = $configuracion && $mesesElegidos
             ? $configuracion->montoACobrar(max($mesesElegidos))
             : $configuracion?->montoVigente();
-
-        // Recursante: el tope es el precio de su tabla (no el de la cuota regular).
-        if ($persona?->esRecursante($idCarrera)) {
-            $montoMaximo = TarifaRecursante::montoPara($persona, $request->integer('id_anio_lectivo'), $idCarrera);
-        }
 
         $data = $request->validate([
             'alumno_usuario_id' => ['required', 'exists:usuario,id_usuario'],

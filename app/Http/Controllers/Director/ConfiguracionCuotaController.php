@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\AnioLectivo;
 use App\Models\AumentoCuota;
 use App\Models\Carrera;
-use App\Models\CondicionAlumno;
 use App\Models\ConfiguracionCuota;
 use App\Models\CuotaAlumno;
 use App\Models\InscripcionCarrera;
 use App\Models\Mes;
+use App\Models\TurnoCursada;
 use App\Support\GeneradorCuotas;
 use App\Support\RecalculadorCuotas;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +26,11 @@ use Illuminate\View\View;
  * middleware EnsureDirector): al guardarla, el sistema genera
  * automáticamente la cuota correspondiente a todos los alumnos con
  * inscripción activa en ese año, sin cargarlas una por una.
+ *
+ * Por defecto es una sola por año y carrera (sin turno: le cobra igual a
+ * todos). Si un turno puntual de esa carrera cuesta distinto, se carga una
+ * configuración aparte para ESE turno nada más — a los demás turnos les
+ * sigue rigiendo la general (ver ConfiguracionCuota::aplicaA).
  */
 class ConfiguracionCuotaController extends Controller
 {
@@ -36,10 +41,14 @@ class ConfiguracionCuotaController extends Controller
         return view('director.configuracion-cuotas.index', [
             'anios' => AnioLectivo::orderByDesc('anio')->get(),
             'anioActivoId' => $anioActivo?->id_anio_lectivo,
-            // Clave "año-carrera": una configuración por cada combinación.
-            'configuraciones' => ConfiguracionCuota::with('anioLectivo', 'aumentos', 'carrera')->get()->keyBy(fn ($c) => "{$c->id_anio_lectivo}-{$c->id_carrera}"),
+            // Clave "año-carrera-turno" (turno vacío = general): una configuración por cada combinación.
+            'configuraciones' => ConfiguracionCuota::with('anioLectivo', 'aumentos', 'carrera', 'turnoCursada')->get()
+                ->keyBy(fn ($c) => "{$c->id_anio_lectivo}-{$c->id_carrera}-{$c->id_turno_cursada}"),
             'carreras' => Carrera::orderBy('nombre_carrera')->get(),
             'meses' => Mes::orderBy('id_mes')->get(),
+            'turnos' => TurnoCursada::orderBy('id_turno_cursada')->get(),
+            // Qué turnos tiene cada carrera, para no ofrecer un turno que no dicta.
+            'turnosPorCarrera' => DB::table('carrera_turno')->get()->groupBy('id_carrera')->map(fn ($filas) => $filas->pluck('id_turno_cursada')),
         ]);
     }
 
@@ -48,6 +57,7 @@ class ConfiguracionCuotaController extends Controller
         $data = $request->validate([
             'id_anio_lectivo' => ['required', 'exists:anio_lectivo,id_anio_lectivo'],
             'id_carrera' => ['required', 'exists:carrera,id_carrera'],
+            'id_turno_cursada' => ['nullable', 'exists:turno_cursada,id_turno_cursada'],
             'monto_mensual' => ['required', 'numeric', 'min:0.01', 'max:1000000'],
             'mes_desde' => ['required', 'integer', 'between:1,12'],
             'mes_hasta' => ['required', 'integer', 'between:1,12', 'gte:mes_desde'],
@@ -65,10 +75,11 @@ class ConfiguracionCuotaController extends Controller
             'concepto.max' => 'El concepto puede tener como máximo 80 letras.',
         ]);
 
-        $this->validarContraAumentos($data);
+        $idTurno = $data['id_turno_cursada'] ?? null;
+        $this->validarContraAumentos($data['id_anio_lectivo'], $data['id_carrera'], $idTurno, $data);
 
         $configuracion = ConfiguracionCuota::updateOrCreate(
-            ['id_anio_lectivo' => $data['id_anio_lectivo'], 'id_carrera' => $data['id_carrera']],
+            ['id_anio_lectivo' => $data['id_anio_lectivo'], 'id_carrera' => $data['id_carrera'], 'id_turno_cursada' => $idTurno],
             [
                 'monto_mensual' => round((float) $data['monto_mensual'], 2),
                 'mes_desde' => $data['mes_desde'],
@@ -79,12 +90,13 @@ class ConfiguracionCuotaController extends Controller
             ]
         );
 
-        $configuracion->load('anioLectivo', 'aumentos', 'carrera');
+        $configuracion->load('anioLectivo', 'aumentos', 'carrera', 'turnoCursada');
 
         $creadas = GeneradorCuotas::generar($configuracion);
         $actualizadas = RecalculadorCuotas::aplicar($configuracion);
 
-        $mensaje = "Se guardó la configuración de cuotas de {$configuracion->carrera->nombre_carrera} para el año {$configuracion->anioLectivo->anio}.";
+        $nombreTurno = $configuracion->turnoCursada ? " (turno {$configuracion->turnoCursada->nombre_turno})" : '';
+        $mensaje = "Se guardó la configuración de cuotas de {$configuracion->carrera->nombre_carrera}{$nombreTurno} para el año {$configuracion->anioLectivo->anio}.";
         $mensaje .= $creadas > 0
             ? " Se generaron {$creadas} cuota(s) nueva(s) para los alumnos con inscripción activa."
             : ' No se generaron cuotas nuevas: ya estaban todas generadas.';
@@ -96,15 +108,23 @@ class ConfiguracionCuotaController extends Controller
         return redirect()->route('director.configuracion-cuotas.index')->with('status', $mensaje);
     }
 
-    // Elimina una configuración (con sus aumentos) y las cuotas impagas que generó.
-    // No se puede si algún alumno ya pagó una cuota de ese año y carrera.
+    // Elimina una configuración (con sus aumentos) y las cuotas impagas que generó
+    // a los alumnos a quienes le correspondía ESTA configuración (su turno, o la
+    // general si no tienen una propia). No se puede si alguno ya pagó una.
     public function destroy(ConfiguracionCuota $configuracion): RedirectResponse
     {
+        $personas = InscripcionCarrera::where('id_anio_lectivo', $configuracion->id_anio_lectivo)
+            ->where('id_carrera', $configuracion->id_carrera)
+            ->get()
+            ->filter(fn ($i) => $configuracion->aplicaA($i))
+            ->pluck('id_persona_alumno');
+
         $cuotas = CuotaAlumno::where('id_anio_lectivo', $configuracion->id_anio_lectivo)
-            ->where('id_carrera', $configuracion->id_carrera);
+            ->where('id_carrera', $configuracion->id_carrera)
+            ->whereIn('id_persona_alumno', $personas);
 
         if ((clone $cuotas)->where('pagado', true)->exists()) {
-            return back()->withErrors(['configuracion' => 'No se puede eliminar: hay cuotas de ese año y carrera que ya se pagaron.']);
+            return back()->withErrors(['configuracion' => 'No se puede eliminar: hay cuotas de esos alumnos que ya se pagaron.']);
         }
 
         $nombre = $configuracion->carrera?->nombre_carrera . ' ' . $configuracion->anioLectivo?->anio;
@@ -126,10 +146,15 @@ class ConfiguracionCuotaController extends Controller
         $request->validate([
             'aumento_id_anio_lectivo' => ['required', 'exists:anio_lectivo,id_anio_lectivo'],
             'aumento_id_carrera' => ['required', 'exists:carrera,id_carrera'],
+            'aumento_id_turno' => ['nullable', 'exists:turno_cursada,id_turno_cursada'],
         ]);
 
-        // El aumento es de la configuración de ese año y esa carrera.
-        $configuracion = ConfiguracionCuota::de($request->integer('aumento_id_anio_lectivo'), $request->integer('aumento_id_carrera'));
+        // El aumento es de la configuración de ese año, esa carrera y ese turno (o la general).
+        $configuracion = ConfiguracionCuota::de(
+            $request->integer('aumento_id_anio_lectivo'),
+            $request->integer('aumento_id_carrera'),
+            $request->integer('aumento_id_turno') ?: null
+        );
 
         if (! $configuracion) {
             throw ValidationException::withMessages(['aumento_id_carrera' => 'Primero guardá la configuración de cuotas de esa carrera para ese año lectivo.']);
@@ -192,11 +217,17 @@ class ConfiguracionCuotaController extends Controller
             ->with('status', "Se eliminó el aumento. Se actualizaron {$actualizadas} cuota(s) impaga(s).");
     }
 
-    // Si el año ya tiene aumentos, el monto base tiene que ser menor al
-    // primero y el período tiene que incluir todos los meses con aumento.
-    private function validarContraAumentos(array $data): void
+    // Si el año (y turno) ya tiene aumentos, el monto base tiene que ser menor
+    // al primero y el período tiene que incluir todos los meses con aumento.
+    // Busca la configuración EXACTA de ese turno (sin caer a la general): acá
+    // importa si esta fila en particular ya tiene aumentos, no otra.
+    private function validarContraAumentos(int $idAnioLectivo, int $idCarrera, ?int $idTurno, array $data): void
     {
-        $aumentos = ConfiguracionCuota::de($data['id_anio_lectivo'], $data['id_carrera'])?->aumentos;
+        $aumentos = ConfiguracionCuota::with('aumentos')
+            ->where('id_anio_lectivo', $idAnioLectivo)
+            ->where('id_carrera', $idCarrera)
+            ->where('id_turno_cursada', $idTurno)
+            ->first()?->aumentos;
 
         if ($aumentos?->isNotEmpty() && (
             (float) $data['monto_mensual'] >= (float) $aumentos->first()->monto

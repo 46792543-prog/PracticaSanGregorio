@@ -156,16 +156,6 @@ class Persona extends Model
         return ($elegida ? $this->inscripcionCarreraActiva((int) $elegida) : null) ?? $this->inscripcionCarreraActiva();
     }
 
-    // Cuántas materias está RECURSANDO en una carrera y año (para el precio del recursante).
-    public function materiasCursando(int $idAnioLectivo, int $idCarrera): int
-    {
-        return $this->historialAlumno()
-            ->where('id_anio_lectivo', $idAnioLectivo)
-            ->whereHas('materia', fn ($q) => $q->where('id_carrera', $idCarrera))
-            ->whereHas('condicion', fn ($q) => $q->where('nombre_condicion', CondicionAlumno::RECURSANDO))
-            ->count();
-    }
-
     // Condición automática: Recursante si recursa al menos una materia de la
     // carrera; si deja de recursar, vuelve a Regular (Cursada completa no se toca).
     public function sincronizarCondicionRecursante(?int $idCarrera): void
@@ -198,11 +188,6 @@ class Persona extends Model
     public function condicionInscripcion(?int $idCarrera = null): ?string
     {
         return $this->inscripcionCarreraActiva($idCarrera)?->condicion?->nombre_condicion;
-    }
-
-    public function esRecursante(?int $idCarrera = null): bool
-    {
-        return $this->condicionInscripcion($idCarrera) === CondicionAlumno::RECURSANTE;
     }
 
     public function tieneCursadaCompleta(?int $idCarrera = null): bool
@@ -334,7 +319,7 @@ class Persona extends Model
         // Período de cobro configurado por el director para ese año (por
         // defecto marzo a diciembre). Todos deben desde mes_desde, sin
         // importar el día en que se los cargó en el sistema.
-        $configuracion = ConfiguracionCuota::de($anioLectivoActivo->id_anio_lectivo, $idCarrera);
+        $configuracion = ConfiguracionCuota::de($anioLectivoActivo->id_anio_lectivo, $idCarrera, $inscripcion->id_turno_cursada);
         $inicioCiclo = $configuracion?->mes_desde ?? 3;
         $finCiclo = $configuracion?->mes_hasta ?? 12;
 

@@ -83,9 +83,21 @@ class ProfesorController extends Controller
             ->get()
             ->filter(fn ($m) => $m->plan?->estado() !== 'Caducado');
 
+        // Quién tiene designada cada materia (no práctica) en cada año lectivo, para no
+        // ofrecerla como disponible a otro profesor mientras siga ocupada.
+        $ocupacion = AsignacionProfesorMateria::vigentes()
+            ->with('profesor')
+            ->get()
+            ->groupBy(fn ($d) => $d->id_materia . '-' . $d->id_anio_lectivo)
+            ->map(fn ($designaciones) => $designaciones->map(fn ($d) => [
+                'id_profesor' => $d->id_profesor,
+                'nombre' => "{$d->profesor->apellido}, {$d->profesor->nombre}",
+            ]));
+
         return [
             'carrerasAsignacion' => Carrera::orderBy('nombre_carrera')->get(),
             'materiasPorCarreraAsignacion' => $materias->groupBy('id_carrera'),
+            'ocupacionMaterias' => $ocupacion,
         ];
     }
 

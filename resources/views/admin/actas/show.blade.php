@@ -23,6 +23,43 @@
         </div>
     </x-sg.encabezado>
 
+    <div class="sg-card sg-revelar mb-6">
+        <div class="sg-card__head">
+            <div class="sg-card__titulo">
+                <span class="sg-chip sg-chip--chico sg-chip--verde"><x-sg.icono nombre="user-plus" /></span>
+                <div><h3>Agregar alumno a esta mesa</h3><p>Para agregar a un alumno que no se pudo anotar a esta mesa desde su perfil, anotalo manualmente ingresando su DNI</p></div>
+            </div>
+        </div>
+        <form method="POST" action="{{ route('admin.actas.alumnos.store', $mesa) }}" class="flex flex-wrap items-end gap-3 p-6">
+            @csrf
+            <div>
+                <label class="sg-label">DNI del alumno</label>
+                <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="dni" required class="sg-input">
+            </div>
+            <button type="submit" class="sg-btn sg-btn--borde"><x-sg.icono nombre="plus" /> Agregar</button>
+        </form>
+
+        @if ($inscripcionesAceptadas->isNotEmpty())
+            <div class="border-t border-slate-100 p-6 pt-4">
+                <p class="sg-label mb-2">Anotados en esta mesa — por si hay que sacar a alguien por error</p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach ($inscripcionesAceptadas as $inscripcion)
+                        <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 pl-3 pr-1.5 py-1 text-xs text-slate-600">
+                            {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }}
+                            @if (($acta?->estado ?? null) !== 'generada')
+                                <form method="POST" action="{{ route('admin.actas.alumnos.destroy', [$mesa, $inscripcion]) }}"
+                                      data-confirm="¿Quitar a {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }} de esta mesa?">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" title="Quitar" class="h-5 w-5 grid place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"><x-sg.icono nombre="x" class="h-3 w-3" /></button>
+                                </form>
+                            @endif
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+    </div>
+
     <div class="sg-revelar rounded-3xl bg-gradient-to-br from-slate-100 to-blue-50 p-3 sm:p-6">
     <div class="relative bg-white rounded-xl shadow-lg ring-1 ring-slate-200 p-6 sm:p-10 max-w-4xl mx-auto overflow-hidden">
         <span class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#0B3D91] via-[#4FC3F7] to-[#FFC107]"></span>

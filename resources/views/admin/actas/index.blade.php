@@ -48,7 +48,7 @@
             <div class="sg-card__head">
                 <div class="sg-card__titulo">
                     <span class="sg-chip sg-chip--chico sg-chip--verde"><x-sg.icono nombre="user-plus" /></span>
-                    <div><h3>Agregar alumno a esta mesa</h3><p>Para quien rindió pero no se anotó solo desde su cuenta — se agrega directo al acta por DNI</p></div>
+                    <div><h3>Agregar alumno a esta mesa</h3><p>Para agregar a un alumno que no se pudo anotar a esta mesa desde su perfil, anotalo manualmente ingresando su DNI</p></div>
                 </div>
             </div>
             <form method="POST" action="{{ route('admin.actas.alumnos.store', $mesaSeleccionada) }}" class="flex flex-wrap items-end gap-3 p-6">
@@ -59,6 +59,26 @@
                 </div>
                 <button type="submit" class="sg-btn sg-btn--borde"><x-sg.icono nombre="plus" /> Agregar</button>
             </form>
+
+            @if ($inscripcionesAceptadas->isNotEmpty())
+                <div class="border-t border-slate-100 p-6 pt-4">
+                    <p class="sg-label mb-2">Anotados en esta mesa — por si hay que sacar a alguien por error</p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($inscripcionesAceptadas as $inscripcion)
+                            <span class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 pl-3 pr-1.5 py-1 text-xs text-slate-600">
+                                {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }}
+                                @if (($acta?->estado ?? null) !== 'generada')
+                                    <form method="POST" action="{{ route('admin.actas.alumnos.destroy', [$mesaSeleccionada, $inscripcion]) }}"
+                                          data-confirm="¿Quitar a {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }} de esta mesa?">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" title="Quitar" class="h-5 w-5 grid place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600"><x-sg.icono nombre="x" class="h-3 w-3" /></button>
+                                    </form>
+                                @endif
+                            </span>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
         </div>
 
         <form method="POST" action="{{ route('admin.actas.cerrar', $mesaSeleccionada) }}">

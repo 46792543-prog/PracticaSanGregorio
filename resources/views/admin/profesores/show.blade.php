@@ -155,7 +155,7 @@
                         <select name="id_materia" id="input-nueva-materia" required disabled class="sg-input w-full">
                             <option value="">Primero elegí la carrera</option>
                             @foreach ($materiasPorCarreraAsignacion->flatten() as $materia)
-                                <option value="{{ $materia->id_materia }}" data-carrera="{{ $materia->id_carrera }}" hidden>{{ $materia->nombre }} · {{ $materia->anioCursada->nombre_anio }}</option>
+                                <option value="{{ $materia->id_materia }}" data-carrera="{{ $materia->id_carrera }}" data-resolucion="{{ $materia->plan?->resolucion_ministerial }}" data-practica="{{ $materia->es_taller ? 1 : 0 }}" data-label="{{ $materia->nombre }} · {{ $materia->anioCursada->nombre_anio }}" hidden>{{ $materia->nombre }} · {{ $materia->anioCursada->nombre_anio }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -171,7 +171,7 @@
                     </div>
                     <div>
                         <label class="sg-label">Año lectivo</label>
-                        <select name="id_anio_lectivo" class="sg-input w-full">
+                        <select name="id_anio_lectivo" id="input-nueva-anio" class="sg-input w-full">
                             @foreach ($aniosLectivos as $anio)
                                 <option value="{{ $anio->id_anio_lectivo }}" @selected($anio->id_anio_lectivo === $anioLectivo?->id_anio_lectivo)>{{ $anio->anio }}</option>
                             @endforeach
@@ -183,7 +183,7 @@
                     </div>
                     <div>
                         <label class="sg-label">Resolución</label>
-                        <input type="text" name="resolucion_numero" maxlength="25" placeholder="Sin resolución" class="sg-input w-full">
+                        <input type="text" name="resolucion_numero" id="input-nueva-resolucion" maxlength="25" placeholder="Sin resolución" class="sg-input w-full">
                     </div>
                 </div>
                 <div class="flex justify-end">
@@ -197,7 +197,26 @@
         (function () {
             const selectCarrera = document.getElementById('input-nueva-carrera');
             const selectMateria = document.getElementById('input-nueva-materia');
+            const selectAnio = document.getElementById('input-nueva-anio');
+            const inputResolucion = document.getElementById('input-nueva-resolucion');
             if (!selectCarrera || !selectMateria) return;
+
+            const ocupacion = @json($ocupacionMaterias);
+            const idProfesorActual = {{ $profesor->id_profesor }};
+
+            // Materias no prácticas ya designadas (a este u otro profesor) ese año: no se ofrecen.
+            function actualizarOcupacion() {
+                const anio = selectAnio.value;
+                [...selectMateria.options].slice(1).forEach((o) => {
+                    if (o.dataset.practica === '1') { o.disabled = false; o.textContent = o.dataset.label; return; }
+                    const ocupantes = ocupacion[o.value + '-' + anio];
+                    if (!ocupantes) { o.disabled = false; o.textContent = o.dataset.label; return; }
+                    const esEsteProfesor = ocupantes.some((d) => d.id_profesor === idProfesorActual);
+                    o.disabled = true;
+                    o.textContent = o.dataset.label + (esEsteProfesor ? ' — ya la dicta este profesor' : ' — ocupada por ' + ocupantes[0].nombre);
+                });
+                if (selectMateria.selectedOptions[0]?.disabled) selectMateria.value = '';
+            }
 
             selectCarrera.addEventListener('change', () => {
                 const carrera = selectCarrera.value;
@@ -205,6 +224,15 @@
                 selectMateria.options[0].textContent = carrera ? 'Elegir materia...' : 'Primero elegí la carrera';
                 [...selectMateria.options].slice(1).forEach((o) => { o.hidden = o.dataset.carrera !== carrera; });
                 if (selectMateria.selectedOptions[0]?.hidden) selectMateria.value = '';
+                inputResolucion.value = '';
+            });
+
+            selectAnio.addEventListener('change', actualizarOcupacion);
+            actualizarOcupacion();
+
+            // Al elegir la materia, precarga la resolución del plan (se puede editar igual).
+            selectMateria.addEventListener('change', () => {
+                inputResolucion.value = selectMateria.selectedOptions[0]?.dataset.resolucion ?? '';
             });
         })();
     </script>

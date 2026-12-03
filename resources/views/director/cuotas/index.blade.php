@@ -167,9 +167,8 @@
 
                     <div class="flex items-center gap-2 mb-1 mt-2">
                         <span class="sg-chip sg-chip--chico sg-chip--verde"><x-sg.icono nombre="card" class="h-4 w-4" /></span>
-                        <h3 class="font-display font-bold text-slate-800">Cobrar cuotas pendientes</h3>
+                        <h3 class="font-display font-bold text-slate-800 mb-4">Cobrar cuotas pendientes</h3>
                     </div>
-                    <p class="text-xs text-slate-400 mb-4">Estas cuotas ya están generadas (se crean solas, mes a mes, según lo cargado en Configuración de Cuotas) y están esperando que se registre el pago. No hace falta generar nada para verlas acá.</p>
 
                     @if (! ($matricula && $matricula->pagado))
                         <p class="sg-aviso sg-aviso--alerta">
@@ -204,8 +203,7 @@
                             </div>
                         @endif
 
-                        <p class="sg-label mb-1">Cuotas pendientes — Seleccioná las que se están pagando y ajustá el monto si corresponde:</p>
-                        <p class="text-xs text-slate-400 mb-2">Se cobran en orden: al tildar una cuota se tildan también las anteriores, y no se puede saltear ningún mes.</p>
+                        <p class="sg-label mb-2">Cuotas pendientes — Seleccioná las que se están pagando y ajustá el monto si corresponde:</p>
                         <div class="space-y-2 mb-4">
                             @foreach ($cuotasPendientes->values() as $cuota)
                                 @php
