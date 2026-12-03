@@ -10,6 +10,10 @@
 
     @include('admin.carreras.partials.plan-selector', ['editable' => true])
 
+    <style>
+        /* Columnas más angostas para que la tabla entre sin scroll horizontal */
+        .sg-tabla--compacta thead th, .sg-tabla--compacta tbody td { padding: .7rem .75rem; }
+    </style>
 
     <div class="sg-card sg-revelar mb-6 overflow-hidden">
         <div class="sg-card__head">
@@ -20,16 +24,13 @@
             <span class="sg-badge sg-badge--azul">{{ $materias->count() }} materias</span>
         </div>
         <div class="overflow-x-auto">
-            <table class="sg-tabla">
+            <table class="sg-tabla sg-tabla--compacta">
                 <thead>
                     <tr>
                         <th>Orden</th>
                         <th>Nombre</th>
-                        <th>Año</th>
-                        <th>Período</th>
-                        <th>Régimen</th>
-                        <th>Hs. cátedra</th>
-                        <th>Precio/mes</th>
+                        <th>Plan</th>
+                        <th>Precio de la materia</th>
                         <th>Estado</th>
                         <th></th>
                     </tr>
@@ -44,7 +45,6 @@
                                 'id_anio_cursada' => $materia->id_anio_cursada,
                                 'id_periodo' => $materia->id_periodo,
                                 'id_regimen' => $materia->id_regimen,
-                                'horas_catedra' => $materia->horas_catedra,
                                 'precio_mensual' => $materia->precio_mensual,
                                 'cupof' => $materia->cupof,
                                 'es_taller' => $materia->es_taller,
@@ -55,20 +55,15 @@
                         @endphp
                         <tr class="{{ $materia->activa ? '' : 'opacity-50' }}">
                             <td><span class="inline-grid h-7 w-7 place-items-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">{{ $materia->numero_orden }}</span></td>
-                            <td class="font-semibold text-slate-700">{{ $materia->nombre }}</td>
-                            <td class="text-slate-500">{{ $materia->anioCursada->nombre_anio }}</td>
-                            <td class="text-slate-500">{{ $materia->periodo->nombre_periodo }}</td>
-                            <td class="text-slate-500">{{ $materia->regimen->nombre_regimen }}</td>
-                            <td class="whitespace-nowrap">
-                                @if ($materia->horas_catedra)
-                                    <span class="font-semibold text-[#0B3D91]">{{ $materia->horas_catedra }} h</span>
-                                    <span class="block text-xs text-slate-400">{{ $materia->horas_reloj }} reloj</span>
-                                @else
-                                    <span class="sg-badge sg-badge--amarillo sg-badge--sin-punto">Sin cargar</span>
-                                @endif
+                            <td class="font-semibold text-slate-700">
+                                {{ $materia->nombre }}
                                 @if ($materia->es_taller)<span class="sg-badge sg-badge--azul sg-badge--sin-punto mt-1">Práctica</span>@endif
                                 @if ($materia->requiere_anios_previos_aprobados)<span class="sg-badge sg-badge--amarillo sg-badge--sin-punto mt-1" title="Para cursarla tiene que tener aprobadas todas las materias de años anteriores">Años previos aprobados hasta {{ $materia->limite_aprobacion_texto }}</span>@endif
-                                @if ($materia->cupof)<span class="block text-xs text-slate-400">CUPOF {{ $materia->cupof }}</span>@endif
+                                @if ($materia->cupof)<span class="block text-xs font-normal text-slate-400">CUPOF {{ $materia->cupof }}</span>@endif
+                            </td>
+                            <td class="text-xs text-slate-500 leading-snug">
+                                {{ $materia->anioCursada->nombre_anio }}<br>
+                                {{ $materia->periodo->nombre_periodo }} · {{ $materia->regimen->nombre_regimen }}
                             </td>
                             <td class="whitespace-nowrap">
                                 @if ($materia->precio_mensual !== null)
@@ -83,24 +78,24 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="flex items-center gap-3 text-xs font-semibold whitespace-nowrap">
-                                    <button type="button" class="sg-btn sg-btn--suave sg-btn--chico" onclick='editarMateria(@json($edicionMateriaPayload))'>Editar</button>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" title="Editar" class="sg-btn sg-btn--suave sg-btn--icono" onclick='editarMateria(@json($edicionMateriaPayload))'><x-sg.icono nombre="pencil" class="h-4 w-4" /></button>
                                     @if ($materia->activa)
                                         <form method="POST" action="{{ route('admin.carreras.materias.baja', [$carrera, $materia]) }}" data-confirm="¿Dar de baja esta materia?">
                                             @csrf @method('PUT')
-                                            <button class="sg-btn sg-btn--peligro sg-btn--chico">Dar de baja</button>
+                                            <button title="Dar de baja" class="sg-btn sg-btn--peligro sg-btn--icono"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
                                         </form>
                                     @else
                                         <form method="POST" action="{{ route('admin.carreras.materias.reactivar', [$carrera, $materia]) }}">
                                             @csrf @method('PUT')
-                                            <button class="sg-btn sg-btn--verde sg-btn--chico">Reactivar</button>
+                                            <button title="Reactivar" class="sg-btn sg-btn--verde sg-btn--icono"><x-sg.icono nombre="refresh" class="h-4 w-4" /></button>
                                         </form>
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
+                        <tr><td colspan="6"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -152,21 +147,15 @@
                     @endforeach
                 </select>
             </div>
-            {{-- Horas cátedra (1 h cátedra = 40 min), precio por mes, CUPOF y práctica --}}
-            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-4 gap-4 items-start">
+            {{-- Precio de la materia, CUPOF y práctica --}}
+            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
                 <div class="flex flex-col">
-                    <label class="sg-label">HS. CÁTEDRA *</label>
-                    <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="2" data-max-valor="30" name="horas_catedra" id="input-materia-horas" required placeholder="Ej: 4"
-                           oninput="mostrarHorasReloj()" class="sg-input w-full h-12">
-                    <p id="texto-horas-reloj" class="text-xs text-slate-400 mt-1">Semanales · 1 h cátedra = 40 min</p>
-                </div>
-                <div class="flex flex-col">
-                    <label class="sg-label">PRECIO POR MES *</label>
+                    <label class="sg-label">PRECIO DE LA MATERIA *</label>
                     <div class="flex items-center gap-1">
                         <span class="text-slate-400">$</span>
                         <input data-miles data-max-valor="10000000" name="precio_mensual" id="input-materia-precio" required placeholder="Ej: 60.000" class="sg-input w-full h-12">
                     </div>
-                    <p class="text-xs text-slate-400 mt-1">Lo que se le paga al docente por dictarla</p>
+                    <p class="text-xs text-slate-400 mt-1">Lo que se le paga al docente por mes por dictarla</p>
                 </div>
                 <div class="flex flex-col">
                     <label class="sg-label">CUPOF *</label>
@@ -228,7 +217,6 @@
             document.getElementById('input-materia-anio').value = materia.id_anio_cursada;
             document.getElementById('input-materia-periodo').value = materia.id_periodo;
             document.getElementById('input-materia-regimen').value = materia.id_regimen;
-            document.getElementById('input-materia-horas').value = materia.horas_catedra ?? '';
             sgMiles(document.getElementById('input-materia-precio'), materia.precio_mensual);
             document.getElementById('input-materia-cupof').value = materia.cupof ?? '';
             document.getElementById('input-materia-taller').checked = !!materia.es_taller;
@@ -236,21 +224,10 @@
             document.getElementById('input-materia-limite-dia').value = materia.limite_aprobacion_dia ?? 31;
             document.getElementById('input-materia-limite-mes').value = materia.limite_aprobacion_mes ?? 7;
             mostrarRequisitoPractica();
-            mostrarHorasReloj();
             document.getElementById('input-materia-submit').textContent = 'Guardar cambios';
             document.getElementById('titulo-form-materia').textContent = 'Editar materia';
             document.getElementById('editando-materia-aviso').classList.remove('hidden');
             document.getElementById('form-materia').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-
-        // "4 h cátedra = 2 h 40 min reloj" mientras se escribe.
-        function mostrarHorasReloj() {
-            const horas = parseInt(document.getElementById('input-materia-horas').value, 10);
-            const texto = document.getElementById('texto-horas-reloj');
-            if (!horas) { texto.textContent = 'Semanales · 1 h cátedra = 40 min'; return; }
-            const min = horas * 40;
-            const h = Math.floor(min / 60), r = min % 60;
-            texto.textContent = '= ' + [h ? h + ' h' : '', r ? r + ' min' : ''].filter(Boolean).join(' ') + ' reloj por semana';
         }
 
         function mostrarRequisitoPractica() {

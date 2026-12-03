@@ -156,9 +156,7 @@ class CarreraController extends Controller
             'id_anio_cursada' => ['required', 'exists:anio_cursada,id_anio_cursada'],
             'id_periodo' => ['required', 'exists:periodo_dictado,id_periodo'],
             'id_regimen' => ['required', 'exists:regimen_aprobacion,id_regimen'],
-            // Horas cátedra semanales (1 h cátedra = 40 min), CUPOF y si es práctica.
-            'horas_catedra' => ['required', 'integer', 'min:1', 'max:30'],
-            // Lo que se le paga al docente por mes por dictar esta materia.
+            // Precio de la materia: lo que se le paga al docente por mes por dictarla.
             'precio_mensual' => ['required', 'numeric', 'min:1', 'max:10000000'],
             'cupof' => [
                 'required',
@@ -173,8 +171,6 @@ class CarreraController extends Controller
         ], [
             'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
             'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
-            'horas_catedra.required' => 'Cargá las horas cátedra semanales de la materia.',
-            'horas_catedra.max' => 'Una materia no puede tener más de 30 horas cátedra semanales.',
             'precio_mensual.required' => 'Cargá cuánto se le paga al docente por mes por esta materia.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
             'cupof.digits_between' => 'El CUPOF tiene que tener solo números (hasta 8).',
@@ -190,7 +186,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => $data['id_anio_cursada'],
             'id_periodo' => $data['id_periodo'],
             'id_regimen' => $data['id_regimen'],
-            'horas_catedra' => $data['horas_catedra'],
             'precio_mensual' => $data['precio_mensual'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
@@ -211,9 +206,7 @@ class CarreraController extends Controller
             'id_anio_cursada' => ['required', 'exists:anio_cursada,id_anio_cursada'],
             'id_periodo' => ['required', 'exists:periodo_dictado,id_periodo'],
             'id_regimen' => ['required', 'exists:regimen_aprobacion,id_regimen'],
-            // Horas cátedra semanales (1 h cátedra = 40 min), CUPOF y si es práctica.
-            'horas_catedra' => ['required', 'integer', 'min:1', 'max:30'],
-            // Lo que se le paga al docente por mes por dictar esta materia.
+            // Precio de la materia: lo que se le paga al docente por mes por dictarla.
             'precio_mensual' => ['required', 'numeric', 'min:1', 'max:10000000'],
             'cupof' => [
                 'required',
@@ -230,8 +223,6 @@ class CarreraController extends Controller
         ], [
             'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
             'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
-            'horas_catedra.required' => 'Cargá las horas cátedra semanales de la materia.',
-            'horas_catedra.max' => 'Una materia no puede tener más de 30 horas cátedra semanales.',
             'precio_mensual.required' => 'Cargá cuánto se le paga al docente por mes por esta materia.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
             'cupof.digits_between' => 'El CUPOF tiene que tener solo números (hasta 8).',
@@ -247,7 +238,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => $data['id_anio_cursada'],
             'id_periodo' => $data['id_periodo'],
             'id_regimen' => $data['id_regimen'],
-            'horas_catedra' => $data['horas_catedra'],
             'precio_mensual' => $data['precio_mensual'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
