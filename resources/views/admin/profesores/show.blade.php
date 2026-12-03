@@ -95,7 +95,7 @@
         </div>
     </div>
 
-    <x-sg.tarjeta titulo="Materias que dicta" subtitulo="Se le paga por cada materia designada — el precio de cada una se configura en Carreras → Materias" icono="book" tono="azul" class="mb-6" :cuerpo="false">
+    <x-sg.tarjeta titulo="Materias que dicta" subtitulo="Se le paga por cada materia designada — el precio de cada una se configura en Liquidación por materia" icono="book" tono="azul" class="mb-6" :cuerpo="false">
         <div class="overflow-x-auto">
             <table class="sg-tabla">
                 <thead>
