@@ -156,8 +156,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => ['required', 'exists:anio_cursada,id_anio_cursada'],
             'id_periodo' => ['required', 'exists:periodo_dictado,id_periodo'],
             'id_regimen' => ['required', 'exists:regimen_aprobacion,id_regimen'],
-            // Precio de la materia: lo que se le paga al docente por mes por dictarla.
-            'precio_mensual' => ['required', 'numeric', 'min:1', 'max:10000000'],
             'cupof' => [
                 'required',
                 'digits_between:1,8',
@@ -171,7 +169,6 @@ class CarreraController extends Controller
         ], [
             'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
             'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
-            'precio_mensual.required' => 'Cargá cuánto se le paga al docente por mes por esta materia.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
             'cupof.digits_between' => 'El CUPOF tiene que tener solo números (hasta 8).',
             'cupof.unique' => 'Ese CUPOF ya está usado por otra materia de este plan.',
@@ -186,7 +183,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => $data['id_anio_cursada'],
             'id_periodo' => $data['id_periodo'],
             'id_regimen' => $data['id_regimen'],
-            'precio_mensual' => $data['precio_mensual'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
             ...$this->datosRequisitoPractica($request),
@@ -206,8 +202,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => ['required', 'exists:anio_cursada,id_anio_cursada'],
             'id_periodo' => ['required', 'exists:periodo_dictado,id_periodo'],
             'id_regimen' => ['required', 'exists:regimen_aprobacion,id_regimen'],
-            // Precio de la materia: lo que se le paga al docente por mes por dictarla.
-            'precio_mensual' => ['required', 'numeric', 'min:1', 'max:10000000'],
             'cupof' => [
                 'required',
                 'digits_between:1,8',
@@ -223,7 +217,6 @@ class CarreraController extends Controller
         ], [
             'limite_aprobacion_dia.required_if' => 'Elegí el día límite para tener aprobadas las materias de años anteriores.',
             'limite_aprobacion_mes.required_if' => 'Elegí el mes límite para tener aprobadas las materias de años anteriores.',
-            'precio_mensual.required' => 'Cargá cuánto se le paga al docente por mes por esta materia.',
             'cupof.required' => 'Cargá el CUPOF de la materia.',
             'cupof.digits_between' => 'El CUPOF tiene que tener solo números (hasta 8).',
             'cupof.unique' => 'Ese CUPOF ya está usado por otra materia de este plan.',
@@ -238,7 +231,6 @@ class CarreraController extends Controller
             'id_anio_cursada' => $data['id_anio_cursada'],
             'id_periodo' => $data['id_periodo'],
             'id_regimen' => $data['id_regimen'],
-            'precio_mensual' => $data['precio_mensual'],
             'cupof' => $data['cupof'] ?? null,
             'es_taller' => $request->boolean('es_taller'),
             ...$this->datosRequisitoPractica($request),
