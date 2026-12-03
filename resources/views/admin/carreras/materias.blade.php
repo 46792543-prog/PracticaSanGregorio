@@ -30,7 +30,6 @@
                         <th>Orden</th>
                         <th>Nombre</th>
                         <th>Plan</th>
-                        <th>Precio de la materia</th>
                         <th>Estado</th>
                         <th></th>
                     </tr>
@@ -45,7 +44,6 @@
                                 'id_anio_cursada' => $materia->id_anio_cursada,
                                 'id_periodo' => $materia->id_periodo,
                                 'id_regimen' => $materia->id_regimen,
-                                'precio_mensual' => $materia->precio_mensual,
                                 'cupof' => $materia->cupof,
                                 'es_taller' => $materia->es_taller,
                                 'requiere_anios_previos_aprobados' => $materia->requiere_anios_previos_aprobados,
@@ -64,13 +62,6 @@
                             <td class="text-xs text-slate-500 leading-snug">
                                 {{ $materia->anioCursada->nombre_anio }}<br>
                                 {{ $materia->periodo->nombre_periodo }} · {{ $materia->regimen->nombre_regimen }}
-                            </td>
-                            <td class="whitespace-nowrap">
-                                @if ($materia->precio_mensual !== null)
-                                    <span class="font-semibold text-emerald-700">$ {{ number_format($materia->precio_mensual, 0, ',', '.') }}</span>
-                                @else
-                                    <span class="sg-badge sg-badge--amarillo sg-badge--sin-punto">Sin cargar</span>
-                                @endif
                             </td>
                             <td>
                                 <span class="sg-badge {{ $materia->activa ? 'sg-badge--verde' : 'sg-badge--rojo' }}">
@@ -95,7 +86,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
+                        <tr><td colspan="5"><x-sg.vacio icono="book">Todavía no se cargaron materias.</x-sg.vacio></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -147,16 +138,8 @@
                     @endforeach
                 </select>
             </div>
-            {{-- Precio de la materia, CUPOF y práctica --}}
-            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-3 gap-4 items-start">
-                <div class="flex flex-col">
-                    <label class="sg-label">PRECIO DE LA MATERIA *</label>
-                    <div class="flex items-center gap-1">
-                        <span class="text-slate-400">$</span>
-                        <input data-miles data-max-valor="10000000" name="precio_mensual" id="input-materia-precio" required placeholder="Ej: 60.000" class="sg-input w-full h-12">
-                    </div>
-                    <p class="text-xs text-slate-400 mt-1">Lo que se le paga al docente por mes por dictarla</p>
-                </div>
+            {{-- CUPOF y práctica --}}
+            <div class="sm:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <div class="flex flex-col">
                     <label class="sg-label">CUPOF *</label>
                     <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="cupof" id="input-materia-cupof" required placeholder="Ej: 2" class="sg-input w-full h-12">
@@ -169,6 +152,7 @@
                     </label>
                 </div>
             </div>
+            <p class="sm:col-span-6 text-xs text-slate-400 -mt-2">El precio que se le paga al docente por dictar cada materia se carga en <a href="{{ route('director.liquidacion-materias.index') }}" class="sg-link">Liquidación por materia</a>.</p>
             {{-- Requisito de práctica: años anteriores aprobados hasta una fecha --}}
             <div class="sm:col-span-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
                 <label class="flex items-start gap-2 text-sm cursor-pointer">
@@ -217,7 +201,6 @@
             document.getElementById('input-materia-anio').value = materia.id_anio_cursada;
             document.getElementById('input-materia-periodo').value = materia.id_periodo;
             document.getElementById('input-materia-regimen').value = materia.id_regimen;
-            sgMiles(document.getElementById('input-materia-precio'), materia.precio_mensual);
             document.getElementById('input-materia-cupof').value = materia.cupof ?? '';
             document.getElementById('input-materia-taller').checked = !!materia.es_taller;
             document.getElementById('input-materia-requisito').checked = !!materia.requiere_anios_previos_aprobados;
