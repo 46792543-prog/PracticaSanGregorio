@@ -376,7 +376,7 @@ class GuiaAsistente
                 'ruta' => 'director.liquidacion-materias.index',
                 'claves' => ['liquidacion', 'precio materia', 'cuanto cobra', 'liquidacion por materia'],
                 'pasos' => [
-                    'El precio de cada materia se carga en Carreras → Materias (campo "Precio por mes").',
+                    'El precio de cada materia se carga acá mismo, con el botón de carga rápida de precios.',
                     'Entrá a Liquidación por materia y elegí el mes.',
                     'Cada docente cobra la suma del precio de cada materia que tiene designada ese mes.',
                     'Tocá un docente para ver el detalle por materia, o Registrar pago para pagarle.',
@@ -470,7 +470,7 @@ class GuiaAsistente
                     'En el Paso 4 (Asignación), elegí la carrera y la materia, y el tipo: Titular, Interino, Suplente o Provisional.',
                     'Tocá Agregar otra materia si dicta más de una, y guardá el profesor.',
                 ],
-                'nota' => 'Una materia común tiene un solo docente. En una práctica puede haber varios. El precio que cobra el docente por esa materia se carga aparte, en Carreras → Materias.',
+                'nota' => 'Una materia común tiene un solo docente. En una práctica puede haber varios. El precio que cobra el docente por esa materia se carga aparte, en Liquidación por materia.',
             ],
 
             // ---------- Cuotas y matrícula (Dirección) ----------
@@ -530,7 +530,7 @@ class GuiaAsistente
                 'panel' => self::DIRECCION,
                 'ruta' => 'director.liquidacion-materias.index',
                 'claves' => ['como se calcula pago docente', 'cuanto cobra profesor', 'calculo sueldo', 'por que cobra', 'monto docente', 'de donde sale el monto'],
-                'respuesta' => 'Es la suma del precio mensual de cada materia que tiene designada ese mes (el precio de cada materia se carga en Carreras → Materias). En Pago de Docentes el monto sale solo y queda bloqueado; con el ojito ves el detalle por materia.',
+                'respuesta' => 'Es la suma del precio mensual de cada materia que tiene designada ese mes (el precio de cada materia se carga en Liquidación por materia). En Pago de Docentes el monto sale solo y queda bloqueado; con el ojito ves el detalle por materia.',
             ],
             [
                 'id' => 'faq-sin-cuotas',
