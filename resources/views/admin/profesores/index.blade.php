@@ -156,7 +156,7 @@
             {{-- PASO 4: Asignación (opcional) --}}
             <div data-paso="4" class="hidden space-y-4">
                 <p class="text-xs text-slate-400">
-                    Opcional: asignale ahora las materias que va a dictar (se le paga por materia, según el precio configurado en Carreras → Materias). Si no carga nada acá, podés volver a Editar a este profesor más adelante para agregarle materias.
+                    Opcional: asignale ahora las materias que va a dictar (se le paga por materia, según el precio configurado en Liquidación por materia). Si no carga nada acá, podés volver a Editar a este profesor más adelante para agregarle materias.
                 </p>
 
                 <div class="grid sm:grid-cols-2 gap-4">
