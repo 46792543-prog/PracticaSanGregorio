@@ -362,7 +362,7 @@
                 if (!liq.detalle.length) {
                     detalle.textContent = 'Este docente no tiene materias designadas en ese mes.';
                 } else if (liq.materias_sin_precio.length) {
-                    detalle.textContent = 'Falta cargar el precio mensual de: ' + liq.materias_sin_precio.join(', ') + ' (en Carreras → Materias).';
+                    detalle.textContent = 'Falta cargar el precio mensual de: ' + liq.materias_sin_precio.join(', ') + ' (en Liquidación por materia).';
                 } else {
                     montoCalculado = liq.total;
                     input.value = pesos(liq.total);
