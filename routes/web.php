@@ -297,9 +297,10 @@ Route::prefix('director')->name('director.')->middleware(['auth', 'director'])->
     Route::put('/configuracion/cortes/{anio}/estado', [DirectorAnioLectivoController::class, 'actualizarEstado'])->name('configuracion.cortes.estado');
     Route::delete('/configuracion/cortes/{anio}', [DirectorAnioLectivoController::class, 'destroy'])->name('configuracion.cortes.destroy');
 
-    // Liquidación por materia: cuánto cobra cada docente según las materias que dicta (precio en Carreras → Materias)
+    // Liquidación por materia: cuánto cobra cada docente según las materias que dicta (el precio de cada materia se carga en esta misma pantalla)
     Route::get('/liquidacion-materias', [LiquidacionMateriasController::class, 'index'])->name('liquidacion-materias.index');
     Route::get('/liquidacion-materias/calcular', [LiquidacionMateriasController::class, 'calcular'])->name('liquidacion-materias.calcular');
+    Route::put('/liquidacion-materias/precios', [LiquidacionMateriasController::class, 'actualizarPrecios'])->name('liquidacion-materias.precios');
 
     Route::get('/pagos-docentes', [PagoDocenteController::class, 'index'])->name('pagos-docentes.index');
     Route::post('/pagos-docentes', [PagoDocenteController::class, 'store'])->name('pagos-docentes.store');
