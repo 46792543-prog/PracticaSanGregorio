@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Cuánto se le paga a un docente en un mes: la suma del precio mensual
- * configurado (en Carreras → Materias) de cada materia que tiene designada
+ * configurado (en Liquidación por materia) de cada materia que tiene designada
  * y vigente ese mes. No se paga por hora cátedra ni se descuenta por
  * inasistencias — es un monto fijo por materia dictada.
  *
