@@ -66,7 +66,12 @@ class PagoDocenteController extends Controller
         $pago = PagoDocente::create($this->validar($request) + ['id_director_registra' => Auth::user()->id_persona]);
         $this->asentarEnCajaSiPagado($pago);
 
-        return back()->with('status', 'Se registró el pago al docente correctamente.');
+        // Redirect explícito (no back()): si se vino desde "Registrar pago" en
+        // Liquidación por materia, la URL de origen trae ?nuevo=&periodo_nuevo=
+        // y back() volvería a esa misma URL, reabriendo el modal con el mismo
+        // docente — que ya quedó deshabilitado por tener el pago recién
+        // guardado, dejando el combo en blanco y listo para un envío inválido.
+        return redirect()->route('director.pagos-docentes.index')->with('status', 'Se registró el pago al docente correctamente.');
     }
 
     // Editar un pago (para corregir errores de tipeo). El egreso de caja se
@@ -132,7 +137,7 @@ class PagoDocenteController extends Controller
             throw ValidationException::withMessages(['id_profesor' => 'Este docente no tiene materias designadas en ese mes: no hay monto para liquidar.']);
         }
         if ($liquidacion['materias_sin_precio']->isNotEmpty()) {
-            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el precio mensual de: ' . $liquidacion['materias_sin_precio']->join(', ') . ' (en Carreras → Materias).']);
+            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el precio mensual de: ' . $liquidacion['materias_sin_precio']->join(', ') . ' (en Liquidación por materia).']);
         }
 
         $data['periodo'] .= '-01';
