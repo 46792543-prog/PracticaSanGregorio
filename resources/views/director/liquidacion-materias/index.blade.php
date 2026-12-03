@@ -4,7 +4,105 @@
 @section('subtitulo', 'Cuánto cobra cada docente, según las materias que dicta')
 
 @section('contenido')
-    <x-sg.encabezado titulo="Liquidación por materia" subtitulo="Cada docente cobra la suma del precio mensual de cada materia que tiene designada — el precio de cada materia se configura en Carreras → Materias." eyebrow="Finanzas" icono="clock" />
+    <x-sg.encabezado titulo="Liquidación por materia" subtitulo="Cada docente cobra la suma del precio mensual de cada materia que tiene designada — el precio de cada materia se carga acá abajo." eyebrow="Finanzas" icono="clock" />
+
+    @if (session('status'))
+        <div class="sg-badge sg-badge--verde mb-4">{{ session('status') }}</div>
+    @endif
+
+    <div class="sg-card sg-revelar overflow-hidden mb-6">
+        <div class="sg-card__head flex flex-wrap items-center justify-between gap-3 cursor-pointer" onclick="document.getElementById('panel-precios').classList.toggle('hidden')">
+            <div class="sg-card__titulo">
+                <span class="sg-chip sg-chip--chico sg-chip--azul"><x-sg.icono nombre="cash" /></span>
+                <div><h3>Precio de las materias</h3><p>Tocá para abrir y cargar el precio mensual de todas, de una</p></div>
+            </div>
+        </div>
+        <div id="panel-precios" class="hidden">
+            @if ($materiasPorCarrera->isNotEmpty())
+                <div class="px-6 pt-4 flex items-center gap-2">
+                    <label for="selector-carrera-precios" class="sg-label !mb-0">Carrera</label>
+                    <select id="selector-carrera-precios" class="sg-input !w-auto" onchange="sgMostrarCarreraPrecios(this.value)">
+                        @foreach ($materiasPorCarrera as $nombreCarrera => $materias)
+                            <option value="{{ $nombreCarrera }}">{{ $nombreCarrera }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="px-6 pt-3 pb-1 flex flex-wrap items-end gap-2 bg-slate-50/60 mx-6 mt-3 rounded-xl p-3">
+                    <div>
+                        <label for="precio-masivo" class="sg-label !mb-0">¿El mismo precio para varias materias?</label>
+                        <div class="flex items-center gap-1 mt-1">
+                            <span class="text-slate-400">$</span>
+                            <input type="text" inputmode="decimal" id="precio-masivo" placeholder="Ej: 50.000" class="sg-input !w-36" oninput="this.value = sgFormatearMiles(this.value)">
+                        </div>
+                    </div>
+                    <button type="button" class="sg-btn sg-btn--borde !py-2 !px-3 text-xs" onclick="sgAplicarPrecioMasivo(false)">Aplicar a esta carrera</button>
+                    <button type="button" class="sg-btn sg-btn--borde !py-2 !px-3 text-xs" onclick="sgAplicarPrecioMasivo(true)">Aplicar a todas las carreras</button>
+                </div>
+            @endif
+            <form method="POST" action="{{ route('director.liquidacion-materias.precios') }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="periodo" value="{{ $periodo->format('Y-m') }}">
+                <div class="overflow-x-auto">
+                    <table class="sg-tabla">
+                        <thead>
+                            <tr>
+                                <th>Materia</th>
+                                <th style="text-align:right">Precio por mes</th>
+                            </tr>
+                        </thead>
+                        @forelse ($materiasPorCarrera as $nombreCarrera => $materias)
+                            <tbody class="sg-filas tbody-carrera-precios" data-carrera="{{ $nombreCarrera }}" @if (!$loop->first) style="display:none" @endif>
+                                @foreach ($materias as $materia)
+                                    <tr>
+                                        <td>{{ $materia->nombreMateria->nombre ?? '—' }}</td>
+                                        <td class="!text-right">
+                                            <div class="flex items-center justify-end gap-1">
+                                                <span class="text-slate-400">$</span>
+                                                <input data-miles data-max-valor="10000000" name="precios[{{ $materia->id_materia }}]" value="{{ $materia->precio_mensual !== null ? (float) $materia->precio_mensual : '' }}" placeholder="Sin cargar" class="sg-input !w-36 text-right">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        @empty
+                            <tbody class="sg-filas">
+                                <tr><td colspan="2"><x-sg.vacio icono="cash">No hay materias activas.</x-sg.vacio></td></tr>
+                            </tbody>
+                        @endforelse
+                    </table>
+                </div>
+                @if ($materiasPorCarrera->isNotEmpty())
+                    <div class="sg-card__foot flex justify-end">
+                        <button type="submit" class="sg-btn sg-btn--primario">Guardar todos los precios</button>
+                    </div>
+                @endif
+            </form>
+        </div>
+    </div>
+    <script>
+        function sgMostrarCarreraPrecios(carrera) {
+            document.querySelectorAll('.tbody-carrera-precios').forEach(function (tbody) {
+                tbody.style.display = tbody.dataset.carrera === carrera ? '' : 'none';
+            });
+        }
+
+        // Carga rápida: aplica un mismo precio a todas las materias de la carrera visible, o a todas las carreras.
+        function sgAplicarPrecioMasivo(todasLasCarreras) {
+            var origen = document.getElementById('precio-masivo');
+            if (!origen.value) { origen.focus(); return; }
+            var valor = Number(origen.value.replace(/\./g, '').replace(',', '.'));
+
+            var carreraVisible = document.getElementById('selector-carrera-precios').value;
+            var tbodies = todasLasCarreras
+                ? document.querySelectorAll('.tbody-carrera-precios')
+                : document.querySelectorAll('.tbody-carrera-precios[data-carrera="' + CSS.escape(carreraVisible) + '"]');
+
+            tbodies.forEach(function (tbody) {
+                tbody.querySelectorAll('input[data-miles]').forEach(function (el) { sgMiles(el, valor); });
+            });
+        }
+    </script>
 
     <div class="sg-card sg-revelar overflow-hidden">
         <div class="sg-card__head flex flex-wrap items-center justify-between gap-3">
@@ -77,16 +175,6 @@
                         <tr><td colspan="4"><x-sg.vacio icono="clock">Ningún docente tiene materias designadas en este mes.</x-sg.vacio></td></tr>
                     @endforelse
                 </tbody>
-                @if ($liquidacion->isNotEmpty())
-                    <tfoot>
-                        <tr class="bg-slate-50 font-bold">
-                            <td>Total del mes</td>
-                            <td class="text-center">{{ $liquidacion->sum(fn ($f) => $f['detalle']->count()) }}</td>
-                            <td class="!text-right font-display text-[#0B3D91]">$ {{ number_format($liquidacion->sum('total'), 0, ',', '.') }}</td>
-                            <td></td>
-                        </tr>
-                    </tfoot>
-                @endif
             </table>
         </div>
     </div>
