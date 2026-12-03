@@ -100,6 +100,25 @@ class ActaController extends Controller
         return back()->with('status', "Se agregó a {$persona->apellido}, {$persona->nombre} (DNI {$persona->dni}) al acta de esta mesa.");
     }
 
+    // Saca a un alumno de la mesa (para corregir si se lo agregó por error).
+    // No se puede una vez que el acta ya está cerrada: ahí ya es un registro oficial.
+    public function quitarAlumno(MesaExamen $mesa, InscripcionMesa $inscripcion): RedirectResponse
+    {
+        abort_unless($inscripcion->id_mesa === $mesa->id_mesa, 404);
+
+        $acta = Acta::where('id_mesa', $mesa->id_mesa)->first();
+
+        if ($acta?->estado === 'generada') {
+            return back()->withErrors(['dni' => 'No se puede quitar: el acta de esta mesa ya está cerrada.']);
+        }
+
+        $inscripcion->loadMissing('personaAlumno');
+        $nombre = "{$inscripcion->personaAlumno->apellido}, {$inscripcion->personaAlumno->nombre}";
+        $inscripcion->delete();
+
+        return back()->with('status', "Se quitó a {$nombre} del acta de esta mesa.");
+    }
+
     public function pdf(MesaExamen $mesa): Response
     {
         $pdf = Pdf::loadView('admin.actas.pdf', $this->cargarDatosMesa($mesa))->setPaper('a4');// genera el pdf del acta, con los campos cargados
