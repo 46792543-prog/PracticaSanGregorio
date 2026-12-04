@@ -7,8 +7,12 @@ use Illuminate\Support\Facades\Schema;
 /**
  * - id_movimiento_caja: vincula el pago con el Egreso que generó en el
  *   Libro de Caja (null si el pago no quedó en estado "Pagado").
- * - unique(id_profesor, periodo): un docente no puede tener dos pagos
- *   cargados para el mismo mes.
+ *
+ * No hay restricción única de (id_profesor, periodo) a nivel de base: en
+ * producción ya existían pagos dobles reales a un mismo docente en el mismo
+ * mes (montos distintos, no duplicados por error) antes de que se pensara
+ * esta regla. La regla de "un sueldo por mes" ya se valida en
+ * PagoDocenteController::store() a nivel de aplicación.
  */
 return new class extends Migration
 {
@@ -17,14 +21,12 @@ return new class extends Migration
         Schema::table('pago_docente', function (Blueprint $table) {
             $table->foreignId('id_movimiento_caja')->nullable()->after('observaciones')
                 ->constrained('movimiento_caja', 'id_movimiento')->nullOnDelete();
-            $table->unique(['id_profesor', 'periodo'], 'pago_docente_profesor_periodo_unique');
         });
     }
 
     public function down(): void
     {
         Schema::table('pago_docente', function (Blueprint $table) {
-            $table->dropUnique('pago_docente_profesor_periodo_unique');
             $table->dropConstrainedForeignId('id_movimiento_caja');
         });
     }
