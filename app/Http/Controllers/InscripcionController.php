@@ -15,7 +15,7 @@ class InscripcionController extends Controller
         $alumno = Auth::user()->persona;
 
         $inscripciones = $alumno->inscripcionesMesa()
-            ->with('mesaExamen.materia.nombreMateria', 'mesaExamen.turnoExamen', 'mesaExamen.llamadoExamen', 'estadoInscripcion')
+            ->with('mesaExamen.materia.nombreMateria', 'mesaExamen.estadoMesa', 'mesaExamen.turnoExamen', 'mesaExamen.llamadoExamen', 'estadoInscripcion')
             ->orderByDesc('fecha_inscripcion')
             ->get();
 
@@ -38,12 +38,22 @@ class InscripcionController extends Controller
 
         abort_unless($inscripcion->id_persona_alumno === $alumno->id_persona, 403);
 
-        // Solo se puede cancelar mientras está "En proceso" — una vez que
-        // secretaría la aceptó o rechazó, ya no depende del alumno.
-        abort_unless($inscripcion->estadoInscripcion->nombre_estado === 'En proceso', 403, 'Esta inscripción ya no se puede cancelar.');
+        $inscripcion->load('mesaExamen.estadoMesa', 'mesaExamen.materia', 'estadoInscripcion');
+        $mesa = $inscripcion->mesaExamen;
+
+        // Antes solo se podía mientras estaba "En proceso": apenas secretaría
+        // la aceptaba, el botón de baja desaparecía. Ahora vale hasta el
+        // último día del período de inscripción (inclusive), aceptada o no.
+        if ($inscripcion->estadoInscripcion->nombre_estado === 'Rechazado') {
+            return back()->withErrors(['baja' => 'Esta inscripción fue rechazada: no hace falta darse de baja.']);
+        }
+
+        if (! $mesa->permiteBajaDelAlumno()) {
+            return back()->withErrors(['baja' => 'El período de inscripción terminó el ' . \App\Support\FechaEsp::corta($mesa->fecha_fin_inscripcion) . '. Para darte de baja comunicate con secretaría.']);
+        }
 
         $inscripcion->delete();
 
-        return redirect()->route('inscripciones.index')->with('status', 'Cancelaste tu inscripción correctamente.');
+        return redirect()->route('inscripciones.index')->with('status', 'Te diste de baja de la mesa de ' . $mesa->materia->nombre . '.');
     }
 }

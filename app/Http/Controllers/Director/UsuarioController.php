@@ -9,6 +9,7 @@ use App\Models\EstadoUsuario;
 use App\Models\Persona;
 use App\Models\Rol;
 use App\Models\Usuario;
+use App\Support\PersonaPorDni;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,9 @@ class UsuarioController extends Controller
      * sesión en ningún panel.
      */
     private const ROLES_PROTEGIDOS = ['Alumno', 'Secretario', 'Secretario Administrativo', 'Director'];
+
+    // Roles del personal que se pueden editar acá (los mismos que Usuario::esStaff()).
+    private const ROLES_STAFF = ['Secretario', 'Secretario Administrativo', 'Director'];
 
     public function index(): View
     {
@@ -56,14 +60,24 @@ class UsuarioController extends Controller
         $rolesPermitidos = Rol::where('nombre_rol', '!=', 'Alumno')->pluck('id_rol');
 
         $data = $request->validate([
-            'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')],
+            'dni' => ['required', 'digits:8'],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')],
             'id_rol' => ['required', Rule::in($rolesPermitidos)],
         ]);
 
-        $persona = Persona::create([
+        // Mismo DNI, una sola persona: si ya está cargada como docente (u otra
+        // función sin usuario) se le crea el usuario sobre esa misma persona.
+        $persona = PersonaPorDni::existente($data['dni'], $data['apellido']);
+
+        if ($persona?->usuario) {
+            return back()->withInput()->withErrors([
+                'dni' => "{$persona->apellido}, {$persona->nombre} ya tiene un usuario como {$persona->usuario->rol?->nombre_rol} ({$persona->usuario->email}). Si ahora cumple otra función en el personal, editá ese usuario y cambiale el rol.",
+            ]);
+        }
+
+        $persona ??= Persona::create([
             'dni' => $data['dni'],
             'nombre' => $data['nombre'],
             'apellido' => $data['apellido'],
@@ -90,8 +104,10 @@ class UsuarioController extends Controller
             $aviso = 'No se pudo enviar el mail: entregale la clave a la persona.';
         }
 
+        $vinculo = $persona->profesor ? ' Quedó vinculado con su ficha de docente (mismo DNI).' : '';
+
         return redirect()->route('director.usuarios.index')
-            ->with('status', "Usuario registrado correctamente. Clave inicial: {$clave}. {$aviso}");
+            ->with('status', "Usuario registrado correctamente. Clave inicial: {$clave}. {$aviso}{$vinculo}");
     }
 
     public function edit(Usuario $usuario): View

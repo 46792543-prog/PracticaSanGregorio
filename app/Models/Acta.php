@@ -15,6 +15,7 @@ class Acta extends Model
         'libro',
         'folio',
         'id_mesa',
+        'condicion',
         'id_tipo_acta',
         'estado',
         'observaciones',

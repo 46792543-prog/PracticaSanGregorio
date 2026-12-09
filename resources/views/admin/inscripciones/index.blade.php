@@ -41,7 +41,12 @@
                             </div>
                         </td>
                         <td>
-                            <p class="font-medium text-slate-700">{{ $inscripcion->mesaExamen->materia->nombre }}</p>
+                            <p class="font-medium text-slate-700">
+                                {{ $inscripcion->mesaExamen->materia->nombre }}
+                                @if ($inscripcion->condicion === \App\Models\InscripcionMesa::LIBRE)
+                                    <span class="sg-badge sg-badge--rojo sg-badge--sin-punto !py-0 !ml-1">Libre</span>
+                                @endif
+                            </p>
                             <p class="text-xs text-slate-400">{{ $inscripcion->mesaExamen->materia->carrera->nombre_carrera }}</p>
                         </td>
                         <td class="whitespace-nowrap">{{ \App\Support\FechaEsp::corta($inscripcion->fecha_inscripcion) }}</td>

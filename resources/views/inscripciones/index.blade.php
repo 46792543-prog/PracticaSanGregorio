@@ -13,6 +13,10 @@
         $etiquetas = ['En proceso' => 'En proceso', 'Aceptado' => 'Aceptada', 'Rechazado' => 'Rechazada'];
     @endphp
 
+    @if ($errors->any())
+        <div class="mb-6 rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-sm">{{ $errors->first() }}</div>
+    @endif
+
     <div class="bg-white rounded-xl shadow-sm mb-6">
         <div class="border-b border-slate-100 px-6 pt-4">
             <span class="inline-block border-b-2 border-amber-500 text-sm font-semibold text-slate-800 pb-3">Todas</span>
@@ -33,7 +37,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($inscripciones as $inscripcion)
                         <tr class="cursor-pointer hover:bg-slate-50 {{ $seleccionada?->id_inscripcion === $inscripcion->id_inscripcion ? 'bg-slate-50' : '' }}"
-                            onclick="window.location.href='{{ route('inscripciones.index', ['ver' => $inscripcion->id_inscripcion]) }}'">
+                            onclick="window.location.href='{{ route('inscripciones.index', ['ver' => $inscripcion->id_inscripcion]) }}#detalle'">
                             <td class="px-6 py-4 font-semibold text-slate-700">{{ $inscripcion->mesaExamen->materia->nombre }}</td>
                             <td class="px-6 py-4 text-slate-500">{{ \App\Support\FechaEsp::corta($inscripcion->mesaExamen->fecha_examen) }}</td>
                             <td class="px-6 py-4 text-slate-500">
@@ -59,7 +63,7 @@
 
     @if ($seleccionada)
         @php $estadoNombre = $seleccionada->estadoInscripcion->nombre_estado; @endphp
-        <div class="bg-white rounded-xl shadow-sm p-6">
+        <div id="detalle" class="bg-white rounded-xl shadow-sm p-6 scroll-mt-4">
             <h3 class="font-bold text-slate-800 mb-6">🔍 Detalle — {{ $seleccionada->mesaExamen->materia->nombre }}</h3>
 
             @php
@@ -107,11 +111,18 @@
                 @endif
             </div>
 
-            @if ($estadoNombre === 'En proceso')
-                <form method="POST" action="{{ route('inscripciones.cancelar', $seleccionada) }}" class="mt-4" data-confirm="¿Confirmás que querés cancelar esta inscripción?">
-                    @csrf @method('DELETE')
-                    <button type="submit" class="rounded-lg border border-red-200 text-red-600 text-sm font-semibold px-4 py-2 hover:bg-red-50">Cancelar inscripción</button>
-                </form>
+            @if ($estadoNombre !== 'Rechazado')
+                @if ($seleccionada->mesaExamen->permiteBajaDelAlumno())
+                    <form method="POST" action="{{ route('inscripciones.cancelar', $seleccionada) }}" class="mt-4" data-confirm="¿Confirmás que querés darte de baja de esta mesa?">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="w-full sm:w-auto rounded-lg border border-red-200 text-red-600 text-sm font-semibold px-4 py-2.5 hover:bg-red-50">Darme de baja</button>
+                        <p class="text-xs text-slate-400 mt-2">Podés darte de baja hasta el {{ \App\Support\FechaEsp::corta($seleccionada->mesaExamen->fecha_fin_inscripcion) }} inclusive.</p>
+                    </form>
+                @else
+                    <p class="mt-4 text-xs text-slate-500 bg-slate-50 rounded-lg px-4 py-3">
+                        El período de inscripción cerró el {{ \App\Support\FechaEsp::corta($seleccionada->mesaExamen->fecha_fin_inscripcion) }}. Si necesitás darte de baja, comunicate con secretaría.
+                    </p>
+                @endif
             @endif
 
             @if ($seleccionada->resultado)

@@ -167,13 +167,14 @@ class Persona extends Model
     }
 
     // Condición automática: Recursante si recursa al menos una materia de la
-    // carrera; si deja de recursar, vuelve a Regular (Cursada completa no se toca).
+    // carrera; si deja de recursar, vuelve a Regular. Cursada completa y Libre
+    // no se tocan: esas las pone secretaría a mano y se respetan.
     public function sincronizarCondicionRecursante(?int $idCarrera): void
     {
         $inscripcion = $idCarrera ? $this->inscripcionCarreraActiva($idCarrera) : null;
         $actual = $inscripcion?->condicion?->nombre_condicion;
 
-        if (! $inscripcion || $actual === CondicionAlumno::CURSADA_COMPLETA) {
+        if (! $inscripcion || in_array($actual, [CondicionAlumno::CURSADA_COMPLETA, CondicionAlumno::LIBRE], true)) {
             return;
         }
 

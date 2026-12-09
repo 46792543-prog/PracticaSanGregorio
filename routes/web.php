@@ -136,7 +136,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::post('/alumnos/{persona}/cambiar-plan', [AlumnoController::class, 'cambiarPlan'])->name('alumnos.cambiar-plan');
     Route::put('/alumnos/{persona}/baja', [AlumnoController::class, 'baja'])->name('alumnos.baja');
     Route::put('/alumnos/{persona}/alta', [AlumnoController::class, 'alta'])->name('alumnos.alta');
-    Route::put('/alumnos/{persona}/promover', [AlumnoController::class, 'promoverAnio'])->name('alumnos.promover');
+    Route::put('/alumnos/{persona}/modalidad', [AlumnoController::class, 'actualizarModalidad'])->name('alumnos.modalidad');
+    Route::put('/alumnos/{persona}/promover',[AlumnoController::class, 'promoverAnio'])->name('alumnos.promover');
     Route::put('/alumnos/{persona}/historial/{historial}/plazo', [AlumnoController::class, 'actualizarPlazoRegularidad'])->name('alumnos.historial.plazo');
     Route::get('/alumnos/{persona}/materias', [AlumnoController::class, 'materias'])->name('alumnos.materias');
     Route::post('/alumnos/{persona}/materias', [AlumnoController::class, 'materiasStore'])->name('alumnos.materias.store');
@@ -249,6 +250,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
     Route::get('/mesas/{mesa}/acta', [ActaController::class, 'show'])->name('mesas.acta');
     Route::get('/mesas/{mesa}/acta/pdf', [ActaController::class, 'pdf'])->name('mesas.acta.pdf');
     Route::post('/actas/{mesa}/cerrar', [ActaController::class, 'cerrar'])->name('actas.cerrar');
+    Route::delete('/actas/{mesa}/alumnos/{inscripcion}', [ActaController::class, 'quitarAlumno'])->name('actas.quitar-alumno');
 
     Route::get('/inscripciones', [InscripcionAdminController::class, 'index'])->name('inscripciones.index');
     Route::put('/inscripciones/{inscripcionMesa}', [InscripcionAdminController::class, 'actualizar'])->name('inscripciones.actualizar');

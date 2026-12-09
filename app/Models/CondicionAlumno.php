@@ -40,6 +40,12 @@ class CondicionAlumno extends Model
     public const CURSADA_COMPLETA = 'Cursada completa';
     public const DE_INSCRIPCION = [self::REGULAR, self::RECURSANTE, self::CURSADA_COMPLETA];
 
+    // Libre (como modalidad de cursada): no asiste a clases y rinde en condición libre.
+    public const LIBRE = 'Libre';
+
+    // Modalidades que secretaría puede asignar a mano desde la ficha del alumno.
+    public const MODALIDADES_CURSADA = [self::REGULAR, self::RECURSANTE, self::LIBRE, self::CURSADA_COMPLETA];
+
     public static function esAprobada(?string $nombreCondicion): bool
     {
         return in_array($nombreCondicion, self::APROBADA, true);

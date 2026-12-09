@@ -364,9 +364,22 @@
                 <span class="sg-chip sg-chip--chico sg-chip--gris"><x-sg.icono nombre="refresh" /></span>
                 <h3 class="font-display font-bold text-slate-800 text-sm">Modalidad de cursada</h3>
             </div>
-            {{-- Ya no se cambia a mano: es Recursante si recursa alguna materia de la carrera (ver historial) --}}
-            <p class="text-slate-700 font-medium text-sm">{{ $inscripcion?->condicion?->nombre_condicion ?? '—' }}</p>
-            <p class="text-xs text-slate-400 mt-1">Se actualiza sola: pasa a Recursante cuando se le carga una materia como "Recursando" en el historial.</p>
+            @php $modalidadActual = $inscripcion?->condicion?->nombre_condicion; @endphp
+            @if ($inscripcion && $inscripcion->estadoInscripcion->nombre_estado === 'Activo')
+                <form method="POST" action="{{ route('admin.alumnos.modalidad', $alumno) }}" class="flex gap-2"
+                      data-confirm="¿Cambiar la modalidad de cursada de {{ $alumno->nombre }} {{ $alumno->apellido }}? Puede cambiar cómo se le generan las cuotas." data-confirm-tipo="guardar">
+                    @csrf @method('PUT') <input type="hidden" name="id_carrera" value="{{ $idCarrera }}">
+                    <select name="modalidad" class="sg-input flex-1 !py-1.5 text-sm">
+                        @foreach (\App\Models\CondicionAlumno::MODALIDADES_CURSADA as $modalidad)
+                            <option value="{{ $modalidad }}" @selected($modalidadActual === $modalidad)>{{ $modalidad }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="sg-btn sg-btn--primario sg-btn--chico">Guardar</button>
+                </form>
+            @else
+                <p class="text-slate-700 font-medium text-sm">{{ $modalidadActual ?? '—' }}</p>
+            @endif
+            <p class="text-xs text-slate-400 mt-2">Entre Regular y Recursante también cambia sola según si recursa alguna materia. Libre y Cursada completa quedan como las dejes.</p>
         </div>
         <div class="sg-card p-5">
             <div class="flex items-center gap-3 mb-4">

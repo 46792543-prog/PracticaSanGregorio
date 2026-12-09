@@ -8,6 +8,7 @@ use App\Models\Carrera;
 use App\Models\CondicionAlumno;
 use App\Models\DetalleActa;
 use App\Models\HistorialAlumno;
+use App\Models\InscripcionMesa;
 use App\Models\MesaExamen;
 use App\Models\TipoActa;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -28,60 +29,78 @@ class ActaController extends Controller
             ->get();
 
         $mesaSeleccionada = null;
-        $inscripcionesAceptadas = collect();
-        $acta = null;
 
         if ($request->query('mesa')) {
             $mesaSeleccionada = MesaExamen::with('materia.carrera', 'tribunal.profesor.persona', 'tribunal.rolTribunal')->find($request->query('mesa'));
         }
         $mesaSeleccionada ??= $mesas->first();
 
-        if ($mesaSeleccionada) {
-            $inscripcionesAceptadas = $mesaSeleccionada->inscripciones()
-                ->whereHas('estadoInscripcion', fn ($q) => $q->whereIn('nombre_estado', ['Aceptado', 'En proceso']))
-                ->with('personaAlumno')
-                ->get();
-
-            $acta = Acta::with('detalles')->where('id_mesa', $mesaSeleccionada->id_mesa)->first();
-        }
+        $datos = $mesaSeleccionada
+            ? $this->cargarDatosMesa($mesaSeleccionada, $request)
+            : ['inscripcionesAceptadas' => collect(), 'acta' => null, 'condicion' => $this->condicion($request), 'orden' => $this->orden($request), 'cantidadPorCondicion' => collect()];
 
         return view('admin.actas.index', [
             'mesas' => $mesas,
             'carreras' => Carrera::orderBy('nombre_carrera')->get(),
             'mesaSeleccionada' => $mesaSeleccionada,
-            'inscripcionesAceptadas' => $inscripcionesAceptadas,
-            'acta' => $acta,
             'filtroCarrera' => $request->query('carrera'),
-        ]);
+        ] + $datos);
     }
 
-    public function show(MesaExamen $mesa): View
+    public function show(Request $request, MesaExamen $mesa): View
     {
-        return view('admin.actas.show', $this->cargarDatosMesa($mesa));// muestra el detalle del acta, con los campos para cargar notas y resultados
-        }
-
-    public function pdf(MesaExamen $mesa): Response
-    {
-        $pdf = Pdf::loadView('admin.actas.pdf', $this->cargarDatosMesa($mesa))->setPaper('a4');// genera el pdf del acta, con los campos cargados
-
-        return $pdf->stream("acta-{$mesa->id_mesa}.pdf");
+        return view('admin.actas.show', $this->cargarDatosMesa($mesa, $request));// muestra el detalle del acta, con los campos para cargar notas y resultados
     }
 
-    private function cargarDatosMesa(MesaExamen $mesa): array
+    public function pdf(Request $request, MesaExamen $mesa): Response
+    {
+        $datos = $this->cargarDatosMesa($mesa, $request);
+        $pdf = Pdf::loadView('admin.actas.pdf', $datos)->setPaper('a4');// genera el pdf del acta, con los campos cargados
+
+        return $pdf->stream("acta-{$datos['condicion']}-{$mesa->id_mesa}.pdf");
+    }
+
+    /** Acta que se está mirando: la de alumnos regulares (por defecto) o la de libres. */
+    private function condicion(Request $request): string
+    {
+        return $request->input('condicion') === InscripcionMesa::LIBRE ? InscripcionMesa::LIBRE : InscripcionMesa::REGULAR;
+    }
+
+    /** Alfabético por apellido (por defecto, lo exige el ministerio) u orden de inscripción. */
+    private function orden(Request $request): string
+    {
+        return $request->input('orden') === 'inscripcion' ? 'inscripcion' : 'alfabetico';
+    }
+
+    private function cargarDatosMesa(MesaExamen $mesa, Request $request): array
     {
         $mesa->load('materia.carrera', 'turnoExamen', 'llamadoExamen', 'anioLectivo', 'tribunal.profesor.persona', 'tribunal.rolTribunal');
 
-        $inscripcionesAceptadas = $mesa->inscripciones()
+        $condicion = $this->condicion($request);
+        $orden = $this->orden($request);
+
+        $activas = $mesa->inscripciones()
             ->whereHas('estadoInscripcion', fn ($q) => $q->whereIn('nombre_estado', ['Aceptado', 'En proceso']))
             ->with('personaAlumno')
+            ->orderBy('fecha_inscripcion')
+            ->orderBy('id_inscripcion')
             ->get();
 
-        $acta = Acta::with('detalles')->where('id_mesa', $mesa->id_mesa)->first();
+        $inscripcionesAceptadas = $activas->where('condicion', $condicion)->values();
+
+        if ($orden === 'alfabetico') {
+            $inscripcionesAceptadas = InscripcionMesa::ordenAlfabetico($inscripcionesAceptadas);
+        }
+
+        $acta = Acta::with('detalles')->where('id_mesa', $mesa->id_mesa)->where('condicion', $condicion)->first();
 
         return [
             'mesa' => $mesa,
             'inscripcionesAceptadas' => $inscripcionesAceptadas,
             'acta' => $acta,
+            'condicion' => $condicion,
+            'orden' => $orden,
+            'cantidadPorCondicion' => $activas->countBy('condicion'),
             'tribunalPorRol' => $mesa->tribunal->keyBy(fn ($t) => $t->rolTribunal->nombre_rol ?? ''),
         ];
     }
@@ -94,15 +113,44 @@ class ActaController extends Controller
      */
     public function cerrar(Request $request, MesaExamen $mesa): RedirectResponse
     {
-        $this->guardarActa($request, $mesa);
+        $condicion = $this->guardarActa($request, $mesa);
 
         $mesa->update(['id_estado_mesa' => \App\Models\EstadoMesa::where('nombre_estado', 'Finalizada')->value('id_estado_mesa')]);
 
-        return redirect()->route('admin.actas.index', ['mesa' => $mesa->id_mesa])->with('status', 'Acta cerrada correctamente.');
+        return redirect()->route('admin.actas.index', ['mesa' => $mesa->id_mesa, 'condicion' => $condicion, 'orden' => $this->orden($request)])
+            ->with('status', 'Acta de alumnos ' . ($condicion === InscripcionMesa::LIBRE ? 'libres' : 'regulares') . ' cerrada correctamente.');
     }
 
-    private function guardarActa(Request $request, MesaExamen $mesa): void
+    /**
+     * La institución saca a un alumno del acta (por ejemplo, pidió la baja
+     * después de cerrado el período de inscripción). Se borra su inscripción
+     * a la mesa y la fila que tuviera cargada en el acta. Si ya tiene un
+     * resultado en un acta cerrada no se lo quita: ese resultado ya pasó a
+     * su historial académico.
+     */
+    public function quitarAlumno(Request $request, MesaExamen $mesa, InscripcionMesa $inscripcion): RedirectResponse
     {
+        abort_unless($inscripcion->id_mesa === $mesa->id_mesa, 404);
+
+        $inscripcion->load('personaAlumno');
+        $acta = Acta::where('id_mesa', $mesa->id_mesa)->where('condicion', $inscripcion->condicion)->first();
+        $detalle = $acta?->detalles()->where('id_persona_alumno', $inscripcion->id_persona_alumno)->first();
+
+        if ($acta?->estado === 'generada' && in_array($detalle?->resultado, ['aprobado', 'desaprobado'], true)) {
+            return back()->withErrors(['acta' => "No se puede quitar a {$inscripcion->personaAlumno->apellido}: ya tiene el examen {$detalle->resultado} en el acta cerrada y figura en su historial."]);
+        }
+
+        $detalle?->delete();
+        $inscripcion->delete();
+
+        return redirect()->route('admin.actas.index', ['mesa' => $mesa->id_mesa, 'condicion' => $inscripcion->condicion, 'orden' => $this->orden($request)])
+            ->with('status', "Se quitó a {$inscripcion->personaAlumno->apellido}, {$inscripcion->personaAlumno->nombre} del acta.");
+    }
+
+    private function guardarActa(Request $request, MesaExamen $mesa): string
+    {
+        $condicion = $this->condicion($request);
+
         $data = $request->validate([
             'libro' => ['nullable', 'string', 'max:20'],
             'folio' => ['nullable', 'string', 'max:20'],
@@ -115,7 +163,7 @@ class ActaController extends Controller
         ]);
 
         $acta = Acta::updateOrCreate(
-            ['id_mesa' => $mesa->id_mesa],
+            ['id_mesa' => $mesa->id_mesa, 'condicion' => $condicion],
             [
                 'libro' => $data['libro'] ?? null,
                 'folio' => $data['folio'] ?? null,
@@ -127,7 +175,15 @@ class ActaController extends Controller
             ]
         );
 
+        // Solo se guardan notas de alumnos inscriptos en esta condición: así
+        // un libre nunca termina en el acta de regulares ni al revés.
+        $alumnosDeEstaActa = $mesa->inscripciones()->where('condicion', $condicion)->pluck('id_persona_alumno')->all();
+
         foreach ($data['notas'] ?? [] as $idPersonaAlumno => $nota) {
+            if (! in_array((int) $idPersonaAlumno, $alumnosDeEstaActa)) {
+                continue;
+            }
+
             DetalleActa::updateOrCreate(
                 ['id_acta' => $acta->id_acta, 'id_persona_alumno' => $idPersonaAlumno],
                 [
@@ -138,19 +194,26 @@ class ActaController extends Controller
                 ]
             );
 
-            $this->sincronizarHistorial($mesa, (int) $idPersonaAlumno, $nota['resultado'] ?? null, $nota['nota_final'] ?? null);
+            $this->sincronizarHistorial($mesa, (int) $idPersonaAlumno, $nota['resultado'] ?? null, $nota['nota_final'] ?? null, $condicion);
         }
+
+        return $condicion;
     }
 
     /**
      * El resultado del acta pasa a ser la condición oficial de la materia en
      * el historial del alumno (lo que ve en su perfil) — antes quedaba solo
      * en el acta y nunca se reflejaba ahí. "Ausente" no cambia nada: no
-     * rindió, sigue en condiciones de anotarse a otra mesa.
+     * rindió, sigue en condiciones de anotarse a otra mesa. Un libre que
+     * desaprueba sigue Libre (pasarlo a "Final Desaprobado" lo volvería regular).
      */
-    private function sincronizarHistorial(MesaExamen $mesa, int $idPersonaAlumno, ?string $resultado, mixed $notaFinal): void
+    private function sincronizarHistorial(MesaExamen $mesa, int $idPersonaAlumno, ?string $resultado, mixed $notaFinal, string $condicion): void
     {
         if (! in_array($resultado, ['aprobado', 'desaprobado'], true)) {
+            return;
+        }
+
+        if ($condicion === InscripcionMesa::LIBRE && $resultado === 'desaprobado') {
             return;
         }
 

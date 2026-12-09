@@ -16,12 +16,14 @@
                 ])>
                 {{ match ($acta?->estado) { 'generada' => 'Acta generada', 'borrador' => 'Borrador guardado', default => 'Todavía no se cargó el acta' } }}
             </span>
-            <a href="{{ route('admin.mesas.acta.pdf', $mesa) }}" target="_blank"
+            <a href="{{ route('admin.mesas.acta.pdf', [$mesa, 'condicion' => $condicion, 'orden' => $orden]) }}" target="_blank"
                class="sg-btn sg-btn--primario sg-btn--chico">
                 <x-sg.icono nombre="printer" /> Descargar / imprimir PDF
             </a>
         </div>
     </x-sg.encabezado>
+
+    @include('admin.actas.partials.selector')
 
     <div class="sg-revelar rounded-3xl bg-gradient-to-br from-slate-100 to-blue-50 p-3 sm:p-6">
     <div class="relative bg-white rounded-xl shadow-lg ring-1 ring-slate-200 p-6 sm:p-10 max-w-4xl mx-auto overflow-hidden">
@@ -53,7 +55,7 @@
         <p class="text-sm mb-1"><strong>Carrera:</strong> {{ $mesa->materia->carrera->nombre }}.</p>
         <p class="text-sm mb-1"><strong>Asignatura:</strong> {{ mb_strtoupper($mesa->materia->nombre) }}</p>
         <p class="text-sm mb-1"><strong>Llamado:</strong> {{ $mesa->llamadoExamen->nombre_llamado }}</p>
-        <p class="text-sm mb-4"><strong>Examen de Alumnos:</strong> REGULAR</p>
+        <p class="text-sm mb-4"><strong>Examen de Alumnos:</strong> {{ $condicion === 'libre' ? 'LIBRE' : 'REGULAR' }}</p>
 
         <table class="w-full text-xs border-collapse mb-4">
             <thead>
@@ -90,7 +92,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="border border-slate-300 text-center py-4 text-slate-400">Nadie se inscribió a esta mesa todavía.</td></tr>
+                    <tr><td colspan="6" class="border border-slate-300 text-center py-4 text-slate-400">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
                 @endforelse
             </tbody>
         </table>

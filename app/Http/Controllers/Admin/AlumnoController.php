@@ -18,6 +18,7 @@ use App\Models\HistorialAlumno;
 use App\Models\InscripcionCarrera;
 use App\Models\Materia;
 use App\Models\Persona;
+use App\Models\TarifaRecursante;
 use App\Models\Rol;
 use App\Models\TurnoCursada;
 use App\Models\Usuario;
@@ -25,6 +26,7 @@ use App\Support\Auditor;
 use App\Support\CambioDePlan;
 use App\Support\CorteActivo;
 use App\Support\GeneradorCuotas;
+use App\Support\PersonaPorDni;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -301,12 +303,25 @@ class AlumnoController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $datos = $request->validate([
-            'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')],
+            'dni' => ['required', 'digits:8'],
             'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
             // EmailValido: formato real (no "1@gmail"), errores de tipeo y que el dominio reciba correo.
             'email' => ['required', new EmailValido, 'max:100', Rule::unique('usuario', 'email')],
         ]);
+
+        // Mismo DNI = misma persona: un docente que además estudia se registra
+        // como alumno sobre su persona ya cargada. Lo que no puede es tener dos
+        // usuarios para entrar (uno ya existente del personal o de alumno).
+        $existente = PersonaPorDni::existente($datos['dni'], $datos['apellido']);
+
+        if ($existente?->usuario) {
+            $rol = $existente->usuario->rol?->nombre_rol;
+
+            return back()->withInput()->withErrors(['dni' => $rol === 'Alumno'
+                ? "{$existente->apellido}, {$existente->nombre} ya está registrado/a como alumno/a. Para sumarle otra carrera usá \"Inscribir en otra carrera\" desde su ficha."
+                : "{$existente->apellido}, {$existente->nombre} ya tiene un usuario del personal ({$rol}). Por ahora una persona tiene un solo usuario para entrar al sistema."]);
+        }
 
         session([self::SESSION_KEY . '.personales' => $datos]);
 
@@ -382,11 +397,17 @@ class AlumnoController extends Controller
             ]);
         }
 
-        $persona = Persona::create([
-            'dni' => $personales['dni'],
-            'nombre' => $personales['nombre'],
-            'apellido' => $personales['apellido'],
-        ]);
+        // Si la persona ya estaba cargada (por ejemplo como docente) se usa esa.
+        $persona = PersonaPorDni::existente($personales['dni'], $personales['apellido'])
+            ?? Persona::create([
+                'dni' => $personales['dni'],
+                'nombre' => $personales['nombre'],
+                'apellido' => $personales['apellido'],
+            ]);
+
+        if ($persona->usuario) {
+            return redirect()->route('admin.alumnos.create')->withErrors(['dni' => "{$persona->apellido}, {$persona->nombre} ya tiene un usuario en el sistema."]);
+        }
 
         Usuario::create([
             'id_persona' => $persona->id_persona,
@@ -475,6 +496,38 @@ class AlumnoController extends Controller
         ]);
 
         return back()->with('status', "Se dio de alta nuevamente a {$persona->nombre} {$persona->apellido}.");
+    }
+
+    /**
+     * Secretaría cambia a mano la modalidad de cursada del alumno en una
+     * carrera: Regular, Recursante, Libre o Cursada completa. Antes solo se
+     * calculaba sola (Recursante si recursaba alguna materia); eso sigue
+     * pasando entre Regular y Recursante, pero Libre y Cursada completa
+     * quedan como las deja secretaría.
+     */
+    public function actualizarModalidad(Request $request, Persona $persona): RedirectResponse
+    {
+        $data = $request->validate([
+            'id_carrera' => ['nullable', 'integer'],
+            'modalidad' => ['required', 'in:' . implode(',', CondicionAlumno::MODALIDADES_CURSADA)],
+        ], [
+            'modalidad.in' => 'Elegí una modalidad válida: ' . implode(', ', CondicionAlumno::MODALIDADES_CURSADA) . '.',
+        ]);
+
+        $inscripcion = $this->inscripcionDe($persona, $data['id_carrera'] ?? null);
+
+        abort_unless($inscripcion, 404);
+
+        $idCondicion = CondicionAlumno::firstOrCreate(['nombre_condicion' => $data['modalidad']])->id_condicion;
+
+        if ($data['modalidad'] === CondicionAlumno::RECURSANTE
+            && ! TarifaRecursante::montoPara($persona, $inscripcion->id_anio_lectivo, $inscripcion->id_carrera)) {
+            $aviso = ' Ojo: no hay una tarifa de recursante que le corresponda, así que no se le van a generar cuotas solas hasta que el director la cargue.';
+        }
+
+        $inscripcion->update(['id_condicion' => $idCondicion]);
+
+        return back()->with('status', "Modalidad de cursada de {$persona->nombre} {$persona->apellido}: {$data['modalidad']}." . ($aviso ?? ''));
     }
 
     public function promoverAnio(Request $request, Persona $persona): RedirectResponse

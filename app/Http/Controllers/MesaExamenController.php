@@ -43,7 +43,10 @@ class MesaExamenController extends Controller
             ->get()
             ->map(function (MesaExamen $mesa) use ($alumno) {
                 $mesa->ya_aprobada = $this->yaAprobada($mesa->materia, $alumno);
-                $mesa->bloqueo = $this->materiaSinCursar($mesa->materia, $alumno);
+                $mesa->condicion_rinde = $this->condicionParaRendir($mesa->materia, $alumno);
+                $mesa->bloqueo = $mesa->condicion_rinde ? null : $mesa->materia;
+                $mesa->fuera_de_periodo = $mesa->motivoFueraDePeriodo();
+                $mesa->bloqueo_libre =$mesa->condicion_rinde === InscripcionMesa::LIBRE ? $this->bloqueoLibre($mesa, $alumno) : null;
                 $mesa->correlativas_faltantes = $mesa->bloqueo ? collect() : $mesa->materia->correlativasFaltantes($alumno);
                 $mesa->bloqueo_pago = $this->bloqueoDePago($mesa, $alumno);
                 $mesa->ya_inscripto = InscripcionMesa::where('id_mesa', $mesa->id_mesa)
@@ -66,7 +69,11 @@ class MesaExamenController extends Controller
     {
         $alumno = Auth::user()->persona;
 
-        if ($mesa->extraordinaria && ! $alumno->tieneCursadaCompleta($mesa->materia->id_carrera)) {
+        if ($motivo = $mesa->motivoFueraDePeriodo()) {
+            return back()->withErrors(['mesa' => $motivo]);
+        }
+
+        if ($mesa->extraordinaria &&! $alumno->tieneCursadaCompleta($mesa->materia->id_carrera)) {
             return back()->withErrors(['mesa' => 'Esta mesa es extraordinaria: solo pueden anotarse los alumnos que ya terminaron de cursar la carrera.']);
         }
 
@@ -74,8 +81,14 @@ class MesaExamenController extends Controller
             return back()->withErrors(['mesa' => 'Ya tenés esta materia aprobada: no te podés anotar de nuevo.']);
         }
 
-        if ($this->materiaSinCursar($mesa->materia, $alumno)) {
+        $condicion = $this->condicionParaRendir($mesa->materia, $alumno);
+
+        if (! $condicion) {
             return back()->withErrors(['mesa' => 'No estás en condiciones de rendir esta materia: todavía no la cursaste o no estás regularizado.']);
+        }
+
+        if ($condicion === InscripcionMesa::LIBRE && ($motivo = $this->bloqueoLibre($mesa, $alumno))) {
+            return back()->withErrors(['mesa' => $motivo]);
         }
 
         $correlativasFaltantes = $mesa->materia->correlativasFaltantes($alumno);
@@ -110,11 +123,11 @@ class MesaExamenController extends Controller
 
         InscripcionMesa::firstOrCreate(
             ['id_mesa' => $mesa->id_mesa, 'id_persona_alumno' => $alumno->id_persona],
-            ['fecha_inscripcion' => now(), 'id_estado_inscripcion' => $estadoEnProceso->id_estado_inscripcion]
+            ['fecha_inscripcion' => now(), 'id_estado_inscripcion' => $estadoEnProceso->id_estado_inscripcion, 'condicion' => $condicion]
         );
 
         return redirect()->route('inscripciones.index')
-            ->with('status', 'Tu inscripción a ' . $mesa->materia->nombre . ' quedó registrada y pendiente de aprobación.');
+            ->with('status', 'Tu inscripción a ' . $mesa->materia->nombre . ($condicion === InscripcionMesa::LIBRE ? ' (en condición libre)' : '') . ' quedó registrada y pendiente de aprobación.');
     }
 
     /**
@@ -163,16 +176,40 @@ class MesaExamenController extends Controller
     }
 
     /**
-     * Devuelve la propia materia si el alumno todavía no la cursó/regularizó
-     * (o su regularidad venció), o null si está en condiciones de rendirla.
+     * En qué condición rinde el alumno esta materia: 'regular' si la tiene
+     * regularizada y vigente; 'libre' si la cursó y quedó Libre o se le venció
+     * la regularidad; null si todavía no la cursó (no puede rendirla).
      */
-    private function materiaSinCursar(Materia $materia, Persona $alumno): ?Materia
+    private function condicionParaRendir(Materia $materia, Persona $alumno): ?string
     {
         $historial = $materia->historialDe($alumno);
         $condicionNombre = $historial?->condicion?->nombre_condicion;
-        $puedeRendir = CondicionAlumno::esAprobada($condicionNombre)
-            || (CondicionAlumno::esRegular($condicionNombre) && ! ($historial?->regularidad_vencida ?? false));
+        $vencida = $historial?->regularidad_vencida ?? false;
 
-        return $puedeRendir ? null : $materia;
+        if (CondicionAlumno::esAprobada($condicionNombre) || (CondicionAlumno::esRegular($condicionNombre) && ! $vencida)) {
+            return InscripcionMesa::REGULAR;
+        }
+
+        if ($condicionNombre === 'Libre' || (CondicionAlumno::esRegular($condicionNombre) && $vencida)) {
+            return InscripcionMesa::LIBRE;
+        }
+
+        return null;
+    }
+
+    /**
+     * Tope de materias en condición libre por carrera. Si esta materia ya es
+     * una de las que rinde libre (por ejemplo, la desaprobó y vuelve a
+     * rendirla) no suma otra.
+     */
+    private function bloqueoLibre(MesaExamen $mesa, Persona $alumno): ?string
+    {
+        $libres = InscripcionMesa::materiasLibresDe($alumno, $mesa->materia->id_carrera);
+
+        if ($libres->contains($mesa->id_materia) || $libres->count() < InscripcionMesa::MAX_MATERIAS_LIBRES) {
+            return null;
+        }
+
+        return 'Ya usaste las ' . InscripcionMesa::MAX_MATERIAS_LIBRES . ' materias que se pueden rendir en condición libre en la carrera.';
     }
 }

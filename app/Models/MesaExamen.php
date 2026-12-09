@@ -69,6 +69,45 @@ class MesaExamen extends Model
 
     public function acta(): HasOne
     {
-        return $this->hasOne(Acta::class, 'id_mesa', 'id_mesa');
+        return $this->hasOne(Acta::class, 'id_mesa', 'id_mesa')->where('condicion', InscripcionMesa::REGULAR);
+    }
+
+    /**
+     * Motivo por el que hoy no se puede inscribir a la mesa por fechas, o
+     * null si el período está abierto (del inicio al fin, ambos inclusive:
+     * con período del 1 al 7, se anota del 1 al 7).
+     */
+    public function motivoFueraDePeriodo(): ?string
+    {
+        $desde = $this->fecha_inicio_inscripcion;
+        $hasta = $this->fecha_fin_inscripcion;
+
+        if ($desde && today()->lt($desde)) {
+            return 'La inscripción abre el ' . \App\Support\FechaEsp::corta($desde) . ($hasta ? ' y cierra el ' . \App\Support\FechaEsp::corta($hasta) : '') . '.';
+        }
+
+        if ($hasta && today()->gt($hasta)) {
+            return 'La inscripción cerró el ' . \App\Support\FechaEsp::corta($hasta) . '. Consultá con secretaría.';
+        }
+
+        return null;
+    }
+
+    /**
+     * El alumno puede darse de baja solo mientras dure el período de
+     * inscripción, con el último día incluido (del 1 al 7: hasta el 7 a las
+     * 23:59). Desde el día siguiente la baja la hace la institución.
+     */
+    public function permiteBajaDelAlumno(): bool
+    {
+        return $this->fecha_fin_inscripcion !== null
+            && today()->lte($this->fecha_fin_inscripcion)
+            && $this->estadoMesa?->nombre_estado === 'Programada';
+    }
+
+    /** Todas las actas de la mesa: la de regulares y, si hubo, la de libres. */
+    public function actas(): HasMany
+    {
+        return $this->hasMany(Acta::class, 'id_mesa', 'id_mesa');
     }
 }

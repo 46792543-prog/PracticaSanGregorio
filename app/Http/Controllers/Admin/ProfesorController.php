@@ -17,6 +17,7 @@ use App\Models\Provincia;
 use App\Models\Titulo;
 use App\Support\Cuil;
 use App\Support\CorteActivo;
+use App\Support\PersonaPorDni;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,7 +93,7 @@ class ProfesorController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'dni' => ['required', 'digits:8', 'unique:persona,dni'],
+            'dni' => ['required', 'digits:8'],
             'nombre' => ['required', 'string', 'max:25', 'regex:/^[\pL\s\'-]+$/u'],
             'apellido' => ['required', 'string', 'max:25', 'regex:/^[\pL\s\'-]+$/u'],
             'email' => ['nullable', new EmailValido, 'max:25', 'unique:profesor,email'],
@@ -101,11 +102,23 @@ class ProfesorController extends Controller
         ] + $this->reglasFicha(null), $this->mensajesFicha());
         $this->validarCuil($data);
 
-        $persona = Persona::create([
-            'dni' => $data['dni'],
-            'nombre' => $data['nombre'],
-            'apellido' => $data['apellido'],
-        ] + $this->datosPersona($data));
+        // Si la persona ya está cargada con otra función (ej. es secretaria),
+        // se la reutiliza: mismo DNI, una sola persona, varios roles.
+        $persona = PersonaPorDni::existente($data['dni'], $data['apellido']);
+
+        if ($persona?->profesor) {
+            return back()->withInput()->withErrors(['dni' => "{$persona->apellido}, {$persona->nombre} ya está cargado/a como docente."]);
+        }
+
+        if ($persona) {
+            $persona->update($this->datosPersona($data));
+        } else {
+            $persona = Persona::create([
+                'dni' => $data['dni'],
+                'nombre' => $data['nombre'],
+                'apellido' => $data['apellido'],
+            ] + $this->datosPersona($data));
+        }
 
         $profesor = Profesor::create([
             'id_persona' => $persona->id_persona,
@@ -115,7 +128,10 @@ class ProfesorController extends Controller
         $profesor->especialidades()->sync($data['id_especialidad']);
         $this->guardarTitulos($profesor, $data);
 
-        return back()->with('status', 'Profesor agregado correctamente.');
+        $otras = PersonaPorDni::funciones($persona->fresh());
+        $otras = array_diff($otras, ['Docente']);
+
+        return back()->with('status', 'Profesor agregado correctamente.' . ($otras ? ' Se vinculó con su usuario de ' . implode(', ', $otras) . ' (mismo DNI).' : ''));
     }
 
     public function update(Request $request, Profesor $profesor): RedirectResponse

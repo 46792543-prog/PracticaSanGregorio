@@ -19,6 +19,7 @@
             </div>
         </div>
         <form method="GET" class="grid sm:grid-cols-3 gap-4 p-6">
+            <input type="hidden" name="orden" value="{{ $orden }}">
             <div>
                 <label class="sg-label">CARRERA</label>
                 <select name="carrera" onchange="this.form.submit()" class="sg-input w-full">
@@ -44,8 +45,12 @@
     </div>
 
     @if ($mesaSeleccionada)
+        @include('admin.actas.partials.selector')
+
         <form method="POST" action="{{ route('admin.actas.cerrar', $mesaSeleccionada) }}">
             @csrf
+            <input type="hidden" name="condicion" value="{{ $condicion }}">
+            <input type="hidden" name="orden" value="{{ $orden }}">
             <div class="sg-revelar rounded-3xl bg-gradient-to-br from-slate-100 to-blue-50 p-3 sm:p-6 mb-6">
             <div class="relative bg-white rounded-xl shadow-lg ring-1 ring-slate-200 p-6 sm:p-10 max-w-4xl mx-auto overflow-hidden">
                 <span class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#0B3D91] via-[#4FC3F7] to-[#FFC107]"></span>
@@ -82,7 +87,7 @@
 
                 <p class="text-sm mb-1"><strong>Carrera:</strong> {{ $mesaSeleccionada->materia->carrera->nombre_carrera }}.</p>
                 <p class="text-sm mb-1"><strong>Asignatura:</strong> {{ mb_strtoupper($mesaSeleccionada->materia->nombre) }}</p>
-                <p class="text-sm mb-4"><strong>Examen de Alumnos:</strong> REGULAR</p>
+                <p class="text-sm mb-4"><strong>Examen de Alumnos:</strong> {{ $condicion === 'libre' ? 'LIBRE' : 'REGULAR' }}</p>
 
                 <table class="w-full text-xs border-collapse mb-4">
                     <thead>
@@ -107,7 +112,13 @@
                             <tr>
                                 <td class="border border-slate-300 text-center py-1">{{ str_pad($i + 1, 2, '0', STR_PAD_LEFT) }}</td>
                                 <td class="border border-slate-300 text-center">DNI {{ $inscripcion->personaAlumno->dni }}</td>
-                                <td class="border border-slate-300 px-3">{{ mb_strtoupper($inscripcion->personaAlumno->apellido) }}, {{ mb_strtoupper($inscripcion->personaAlumno->nombre) }}</td>
+                                <td class="border border-slate-300 px-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span>{{ mb_strtoupper($inscripcion->personaAlumno->apellido) }}, {{ mb_strtoupper($inscripcion->personaAlumno->nombre) }}</span>
+                                        <button type="submit" form="quitar-{{ $inscripcion->id_inscripcion }}" title="Quitar del acta"
+                                                class="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-rose-500 hover:bg-rose-50">✕ Quitar</button>
+                                    </div>
+                                </td>
                                 <td class="border border-slate-300 p-1">
                                     <input type="text" inputmode="numeric" data-nota name="notas[{{ $inscripcion->id_persona_alumno }}][nota_escrito]" value="{{ $detalle->nota_escrito ?? '' }}" class="w-full text-center rounded-md py-1 hover:bg-blue-50 focus:bg-blue-50 !shadow-none focus:outline-none">
                                 </td>
@@ -125,7 +136,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="border border-slate-300 text-center py-4 text-slate-400">Nadie se inscribió a esta mesa todavía.</td></tr>
+                            <tr><td colspan="6" class="border border-slate-300 text-center py-4 text-slate-400">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
                         @endforelse
                         @for ($i = $inscripcionesAceptadas->count(); $i < max(7, $inscripcionesAceptadas->count()); $i++)
                             <tr class="text-slate-300">
@@ -160,10 +171,19 @@
 
             <div class="sticky bottom-4 flex flex-wrap justify-end gap-3 rounded-2xl bg-white/90 backdrop-blur border border-slate-200 p-3 shadow-lg">
                 <a href="{{ route('admin.mesas.index') }}" class="sg-btn sg-btn--borde"><x-sg.icono nombre="clock" /> Historial de actas</a>
-                <a href="{{ route('admin.mesas.acta.pdf', $mesaSeleccionada) }}" target="_blank" class="sg-btn sg-btn--borde"><x-sg.icono nombre="printer" /> Imprimir acta</a>
-                <button type="submit" class="sg-btn sg-btn--primario"><x-sg.icono nombre="check-circle" /> Cerrar acta</button>
+                <a href="{{ route('admin.mesas.acta.pdf', [$mesaSeleccionada, 'condicion' => $condicion, 'orden' => $orden]) }}" target="_blank" class="sg-btn sg-btn--borde"><x-sg.icono nombre="printer" /> Descargar PDF</a>
+                <button type="submit" class="sg-btn sg-btn--primario" @disabled($inscripcionesAceptadas->isEmpty())><x-sg.icono nombre="check-circle" /> Cerrar acta de {{ $condicion === 'libre' ? 'libres' : 'regulares' }}</button>
             </div>
         </form>
+
+        {{-- Fuera del form del acta (no se pueden anidar formularios): cada botón "Quitar" apunta a uno de estos. --}}
+        @foreach ($inscripcionesAceptadas as $inscripcion)
+            <form id="quitar-{{ $inscripcion->id_inscripcion }}" method="POST" class="hidden"
+                  action="{{ route('admin.actas.quitar-alumno', [$mesaSeleccionada, $inscripcion, 'orden' => $orden]) }}"
+                  data-confirm="¿Quitar a {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }} del acta? Se le da de baja de la mesa.">
+                @csrf @method('DELETE')
+            </form>
+        @endforeach
     @else
         <div class="sg-card sg-revelar"><x-sg.vacio icono="document" titulo="Sin mesas">No hay mesas de examen cargadas todavía.</x-sg.vacio></div>
     @endif

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Acta {{ $mesa->materia->nombre }}</title>
+    <title>Acta {{ $condicion === 'libre' ? 'libres' : 'regulares' }} {{ $mesa->materia->nombre }}</title>
     <style>
         body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #1e293b; }
         .header { display: table; width: 100%; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 14px; }
@@ -67,7 +67,7 @@
     <p class="dato"><strong>Carrera:</strong> {{ $mesa->materia->carrera->nombre }}.</p>
     <p class="dato"><strong>Asignatura:</strong> {{ mb_strtoupper($mesa->materia->nombre) }}</p>
     <p class="dato"><strong>Llamado:</strong> {{ $mesa->llamadoExamen->nombre_llamado }}</p>
-    <p class="dato"><strong>Examen de Alumnos:</strong> REGULAR</p>
+    <p class="dato"><strong>Examen de Alumnos:</strong> {{ $condicion === 'libre' ? 'LIBRE' : 'REGULAR' }}</p>
 
     <table class="alumnos">
         <thead>
@@ -98,7 +98,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6">Nadie se inscribió a esta mesa todavía.</td></tr>
+                <tr><td colspan="6">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
             @endforelse
         </tbody>
     </table>
