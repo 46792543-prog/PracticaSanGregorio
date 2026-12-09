@@ -14,6 +14,7 @@ class ConfiguracionCuota extends Model
     protected $fillable = [
         'id_anio_lectivo', /* */
         'id_carrera', // cada carrera tiene su propia configuración
+        'id_turno_cursada', // null = precio general; con turno, solo para ese turno
         'monto_mensual',  /* monto base: rige desde mes_desde hasta el primer aumento */
         'mes_desde',
         'mes_hasta',
@@ -37,13 +38,50 @@ class ConfiguracionCuota extends Model
         return $this->belongsTo(Carrera::class, 'id_carrera', 'id_carrera');
     }
 
-    // Configuración de un año lectivo para una carrera.
-    public static function de(?int $idAnioLectivo, ?int $idCarrera): ?self
+    public function turnoCursada(): BelongsTo
     {
-        return self::with('aumentos', 'anioLectivo')
+        return $this->belongsTo(TurnoCursada::class, 'id_turno_cursada', 'id_turno_cursada');
+    }
+
+    // Configuración de un año lectivo y carrera, para un turno puntual si lo
+    // tiene (precio distinto para ese turno) o la general si no.
+    public static function de(?int $idAnioLectivo, ?int $idCarrera, ?int $idTurno = null): ?self
+    {
+        $base = self::with('aumentos', 'anioLectivo')
             ->where('id_anio_lectivo', $idAnioLectivo)
-            ->where('id_carrera', $idCarrera)
-            ->first();
+            ->where('id_carrera', $idCarrera);
+
+        if ($idTurno) {
+            $especifica = (clone $base)->where('id_turno_cursada', $idTurno)->first();
+            if ($especifica) {
+                return $especifica;
+            }
+        }
+
+        return (clone $base)->whereNull('id_turno_cursada')->first();
+    }
+
+    // ¿Esta configuración es la que le corresponde a esa inscripción? (misma
+    // carrera/año y, si es de un turno puntual, el mismo turno; la general
+    // aplica a todos salvo a quien tenga una configuración propia de su turno).
+    public function aplicaA(InscripcionCarrera $inscripcion): bool
+    {
+        if ((int) $inscripcion->id_carrera !== (int) $this->id_carrera || (int) $inscripcion->id_anio_lectivo !== (int) $this->id_anio_lectivo) {
+            return false;
+        }
+
+        if ($this->id_turno_cursada !== null) {
+            return (int) $inscripcion->id_turno_cursada === (int) $this->id_turno_cursada;
+        }
+
+        if ($inscripcion->id_turno_cursada === null) {
+            return true;
+        }
+
+        return ! self::where('id_anio_lectivo', $this->id_anio_lectivo)
+            ->where('id_carrera', $this->id_carrera)
+            ->where('id_turno_cursada', $inscripcion->id_turno_cursada)
+            ->exists();
     }
 
     // Aumentos del año, ordenados por mes (ej: julio $110.000, octubre $120.000).

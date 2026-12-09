@@ -96,9 +96,18 @@
                         </td>
                         <td>{{ \App\Support\FechaEsp::corta($alumno->created_at) }}</td>
                         <td class="text-right">
-                            <a href="{{ route('admin.alumnos.show', $alumno) }}" class="sg-btn sg-btn--suave sg-btn--chico">
-                                Ver ficha <x-sg.icono nombre="arrow-right" class="sg-flecha" />
-                            </a>
+                            <div class="flex items-center justify-end gap-2">
+                                @if (Auth::user()->accedeADireccion())
+                                    <form method="POST" action="{{ route('admin.alumnos.destroy', $alumno) }}"
+                                          data-confirm="Esto borra DEFINITIVAMENTE a {{ $alumno->apellido }}, {{ $alumno->nombre }} y TODOS sus datos (cuotas, historial, documentación, inscripciones). No se puede deshacer.&#10;&#10;Si solo querés que deje de cursar, usá &quot;Dar de baja&quot; desde su ficha.">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" title="Eliminar definitivamente" class="sg-btn sg-btn--peligro sg-btn--chico sg-btn--icono"><x-sg.icono nombre="trash" /></button>
+                                    </form>
+                                @endif
+                                <a href="{{ route('admin.alumnos.show', $alumno) }}" class="sg-btn sg-btn--suave sg-btn--chico">
+                                    Ver ficha <x-sg.icono nombre="arrow-right" class="sg-flecha" />
+                                </a>
+                            </div>
                         </td>
                     </tr>
                 @empty

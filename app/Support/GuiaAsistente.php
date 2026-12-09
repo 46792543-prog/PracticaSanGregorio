@@ -196,35 +196,6 @@ class GuiaAsistente
                 ],
             ],
 
-            // ---------- Horarios ----------
-            [
-                'id' => 'horario-carrera',
-                'titulo' => 'Armar el horario (grilla de clases)',
-                'panel' => self::SECRETARIA,
-                'ruta' => 'admin.horarios.index',
-                'destacada' => true,
-                'claves' => ['horario carrera', 'horarios carrera', 'horario', 'horarios', 'cuadro horario', 'modulo', 'modulos', 'grilla', 'cronograma'],
-                'pasos' => [
-                    'En Horarios, en Franja horaria, elegí el docente y la materia (podés filtrar por carrera).',
-                    'Elegí el día, el horario desde y hasta (o tocá un botón rápido: +40, +80…) y el turno.',
-                    'Mirá el recuadro Superposición: si está en verde, tocá Guardar franja.',
-                    'Abajo, en Horario de cursada, mirá la semana de un docente o de un curso (en grilla o en tabla).',
-                ],
-                'nota' => 'No deja guardar si el docente ya da otra clase a esa hora, si ese curso ya tiene otra clase a esa hora (tampoco dos docentes de la misma práctica), si la franja queda fuera del horario de su turno (Mañana 07–13, Tarde 13–19, Noche 19–24), si se pasa de las horas cátedra o si la duración no es múltiplo de 40 minutos.',
-            ],
-            [
-                'id' => 'horario-pdf',
-                'titulo' => 'Descargar el horario en PDF',
-                'panel' => self::SECRETARIA,
-                'ruta' => 'admin.horarios.index',
-                'claves' => ['pdf horario', 'descargar horario', 'imprimir horario', 'exportar horario', 'bajar horario'],
-                'pasos' => [
-                    'En Horario de cursada, buscá un docente o elegí un curso.',
-                    'Tocá el botón PDF.',
-                ],
-                'nota' => 'El botón aparece cuando ese docente o curso tiene al menos una franja cargada.',
-            ],
-
             // ---------- Cursada ----------
             [
                 'id' => 'cursada',
@@ -393,21 +364,21 @@ class GuiaAsistente
                 'claves' => ['pago docente', 'pagar docente', 'pagar profesor', 'pago profesor', 'sueldo', 'sueldos', 'honorarios'],
                 'pasos' => [
                     'Tocá Registrar pago.',
-                    'Elegí el docente, el período abonado y la fecha de pago: el monto se calcula solo con sus horas cátedra y no se puede cambiar.',
+                    'Elegí el docente, el período abonado y la fecha de pago: el monto se calcula solo con las materias que tiene designadas y no se puede cambiar.',
                     'Elegí método de pago y estado.',
                     'Tocá Guardar pago.',
                 ],
             ],
             [
-                'id' => 'liquidacion-horas',
-                'titulo' => 'Valor de la hora cátedra y liquidación de docentes',
+                'id' => 'liquidacion-materias',
+                'titulo' => 'Precio de las materias y liquidación de docentes',
                 'panel' => self::DIRECCION,
-                'ruta' => 'director.liquidacion-horas.index',
-                'claves' => ['liquidacion', 'hora catedra', 'horas catedra', 'valor hora', 'cuanto cobra', 'control de horas'],
+                'ruta' => 'director.liquidacion-materias.index',
+                'claves' => ['liquidacion', 'precio materia', 'cuanto cobra', 'liquidacion por materia'],
                 'pasos' => [
-                    'Entrá a Liquidación de horas.',
-                    'En la tabla, tocá la celda de la carrera y el tipo (Titular, Interino, Suplente, Provisional), cargá el valor y desde qué mes rige.',
-                    'Elegí el mes: cada docente cobra horas semanales × 4 × valor de la hora de su carrera y tipo, menos las inasistencias que descuentan.',
+                    'El precio de cada materia se carga acá mismo, con el botón de carga rápida de precios.',
+                    'Entrá a Liquidación por materia y elegí el mes.',
+                    'Cada docente cobra la suma del precio de cada materia que tiene designada ese mes.',
                     'Tocá un docente para ver el detalle por materia, o Registrar pago para pagarle.',
                 ],
             ],
@@ -425,20 +396,6 @@ class GuiaAsistente
                     'El resultado queda en el Historial de comunicaciones, abajo.',
                 ],
                 'nota' => 'Nunca se envían correos solos: siempre los envía Secretaría a mano.',
-            ],
-            [
-                'id' => 'inasistencias-docentes',
-                'titulo' => 'Cargar una inasistencia de un docente',
-                'panel' => self::SECRETARIA,
-                'ruta' => 'admin.inasistencias.index',
-                'claves' => ['inasistencia', 'inasistencias', 'licencia', 'licencias', 'falta docente', 'falto', 'ausencia', 'descuento', 'descontar', 'certificado'],
-                'pasos' => [
-                    'Entrá a Inasistencias docentes y tocá Registrar inasistencia.',
-                    'Buscá el docente y elegí Desde / Hasta (vacío = mismo día; puede ser una fecha futura).',
-                    'Elegí el tipo de licencia y si presentó la documentación (Presentada o Pendiente; las sin goce no llevan).',
-                    'Revisá las clases que pierde (salen del Horario, con sus horas cátedra) y tocá Guardar.',
-                    'Se descuentan las sin goce de sueldo y las con documentación pendiente; con el lápiz se actualiza la documentación después.',
-                ],
             ],
             [
                 'id' => 'reporte-ingresos',
@@ -505,16 +462,15 @@ class GuiaAsistente
                 'id' => 'designacion-nueva',
                 'titulo' => 'Designar a un profesor en una materia',
                 'panel' => self::SECRETARIA,
-                'ruta' => 'admin.designaciones.index',
+                'ruta' => 'admin.profesores.index',
                 'destacada' => true,
                 'claves' => ['designacion', 'designar', 'designaciones', 'asignar materia', 'asignar profesor', 'docente materia', 'titular', 'interino', 'suplente', 'resolucion'],
                 'pasos' => [
-                    'Elegí la carrera, el turno y la materia.',
-                    'Buscá al docente y elegí el tipo: Titular, Interino, Suplente o Provisional.',
-                    'En una práctica, elegí cuántas horas cátedra da este docente; en una materia común son todas las de la materia.',
-                    'Cargá la fecha de alta (y la de baja si tiene) y el número de resolución, y tocá Guardar designación.',
+                    'Entrá a Profesores, agregá uno nuevo o editá uno existente.',
+                    'En el Paso 4 (Asignación), elegí la carrera y la materia, y el tipo: Titular, Interino, Suplente o Provisional.',
+                    'Tocá Agregar otra materia si dicta más de una, y guardá el profesor.',
                 ],
-                'nota' => 'Una materia común tiene un solo docente por turno. En una práctica se reparten las horas entre varios docentes sin pasarse del total.',
+                'nota' => 'Una materia común tiene un solo docente. En una práctica puede haber varios. El precio que cobra el docente por esa materia se carga aparte, en Liquidación por materia.',
             ],
 
             // ---------- Cuotas y matrícula (Dirección) ----------
@@ -530,18 +486,6 @@ class GuiaAsistente
                     'Para un aumento, en Aumentos elegí la carrera, desde qué mes rige y el monto nuevo.',
                 ],
                 'nota' => 'El aumento rige desde su mes en adelante: los meses anteriores se cobran al precio viejo aunque se paguen después. Las cuotas pagadas no se tocan.',
-            ],
-            [
-                'id' => 'cuotas-recursantes',
-                'titulo' => 'Configurar las cuotas de recursantes',
-                'panel' => self::DIRECCION,
-                'ruta' => 'director.tarifas-recursantes.index',
-                'claves' => ['recursante', 'recursantes', 'recursa', 'recursar', 'cuota recursante', 'precio recursante'],
-                'pasos' => [
-                    'Elegí el año lectivo, la carrera y la cantidad de materias que recursa.',
-                    'Cargá el monto de la cuota para esa cantidad y tocá Guardar precio.',
-                ],
-                'nota' => 'El sistema cuenta cuántas materias cursa cada recursante y le cobra el precio de esa cantidad.',
             ],
             [
                 'id' => 'configuracion-matricula',
@@ -584,17 +528,9 @@ class GuiaAsistente
                 'id' => 'faq-pago-docente',
                 'titulo' => '¿Cómo se calcula lo que cobra un docente?',
                 'panel' => self::DIRECCION,
-                'ruta' => 'director.liquidacion-horas.index',
+                'ruta' => 'director.liquidacion-materias.index',
                 'claves' => ['como se calcula pago docente', 'cuanto cobra profesor', 'calculo sueldo', 'por que cobra', 'monto docente', 'de donde sale el monto'],
-                'respuesta' => 'Por cada materia designada: horas cátedra semanales × 4 = horas del mes; esas horas × el valor de la hora cátedra de su carrera y tipo (Titular, Interino…). A eso se le restan las horas de inasistencias que descuentan. En Pago de Docentes el monto sale solo y queda bloqueado; con el ojito ves el detalle.',
-            ],
-            [
-                'id' => 'faq-inasistencia-descuenta',
-                'titulo' => '¿Cuándo una inasistencia descuenta del sueldo?',
-                'panel' => self::SECRETARIA,
-                'ruta' => 'admin.inasistencias.index',
-                'claves' => ['inasistencia descuenta', 'falta descuenta', 'descuento falta', 'licencia descuenta', 'justificada', 'certificado', 'con goce', 'sin goce'],
-                'respuesta' => 'Descuentan las licencias sin goce de sueldo (ej. inasistencia injustificada) y las con goce cuya documentación esté Pendiente. Cuando el docente presenta el certificado, marcala como Presentada con el lápiz y deja de descontar. Si el mes ya se pagó, no se puede modificar.',
+                'respuesta' => 'Es la suma del precio mensual de cada materia que tiene designada ese mes (el precio de cada materia se carga en Liquidación por materia). En Pago de Docentes el monto sale solo y queda bloqueado; con el ojito ves el detalle por materia.',
             ],
             [
                 'id' => 'faq-sin-cuotas',
@@ -611,14 +547,6 @@ class GuiaAsistente
                 'ruta' => 'director.configuracion-cuotas.index',
                 'claves' => ['aumento cuotas adeudadas', 'precio viejo', 'aumento desde', 'cuota vieja', 'deuda aumento'],
                 'respuesta' => 'Cada mes se cobra a su propio precio: si la cuota subió en agosto, de marzo a julio se cobran al precio anterior aunque se paguen después, y de agosto en adelante al nuevo. La mora se calcula sobre el monto de cada mes. Las cuotas pagadas nunca cambian.',
-            ],
-            [
-                'id' => 'faq-turnos-horario',
-                'titulo' => '¿En qué horario va cada turno?',
-                'panel' => self::SECRETARIA,
-                'ruta' => 'admin.horarios.index',
-                'claves' => ['turno manana', 'turno tarde', 'turno noche', 'horario turno', 'que horario', 'fuera de turno'],
-                'respuesta' => 'Mañana: 07:00 a 13:00. Tarde: 13:00 a 19:00. Noche: 19:00 a 24:00. Una franja tiene que quedar entera dentro del horario de su turno, si no el sistema no la deja guardar.',
             ],
             [
                 'id' => 'faq-pago-docente-caja',

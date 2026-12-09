@@ -11,7 +11,6 @@
                 'anio' => $materia->anioCursada->nombre_anio ?? null,
             ])->values(),
         ]);
-        $materiasYaCargadas = ($historial ?? collect())->pluck('id_materia')->unique()->values();
         $idAnioPorNumero = $aniosLectivos->mapWithKeys(fn ($a) => [$a->anio => $a->id_anio_lectivo]);
     @endphp
 
@@ -233,100 +232,127 @@
             </form>
         </div>
 
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-            <h2 class="font-bold text-slate-700 px-6 pt-5 pb-3">Historial actual del alumno</h2>
-            <p class="text-xs text-slate-400 px-6 pb-3 -mt-2">
+        <x-sg.tarjeta titulo="Historial actual del alumno" icono="book" tono="azul" class="mb-6">
+            <x-slot:subtitulo>
                 @if ($esDireccion)
                     Una materia ya cargada queda bloqueada: para rectificarla, cambiá lo que haga falta, indicá el motivo y tocá "Rectificar".
                 @else
                     🔒 Una materia ya cargada queda bloqueada para corrección: solo Dirección puede rectificarla (con motivo).
                 @endif
-            </p>
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="bg-slate-50 text-left text-xs font-semibold text-slate-500 border-b border-slate-100">
-                        <th class="px-6 py-3">Materia</th>
-                        <th class="px-6 py-3">Año lectivo</th>
-                        <th class="px-6 py-3">Condición</th>
-                        <th class="px-6 py-3">Nota</th>
-                        <th class="px-6 py-3">Veces rendida</th>
-                        <th class="px-6 py-3">Institución (equivalencia)</th>
-                        <th class="px-6 py-3">N° resolución (equivalencia)</th>
+            </x-slot:subtitulo>
+
+            <form method="GET" action="{{ route('admin.alumnos.historial-previo.index') }}" class="max-w-2xl mx-auto mb-5 flex gap-2">
+                <input type="hidden" name="busqueda" value="{{ $busqueda }}">
+                <div class="sg-campo-icono flex-1">
+                    <x-sg.icono nombre="search" />
+                    <input type="text" name="busqueda_historial" value="{{ $busquedaHistorial }}" placeholder="Buscar materia en el historial..." maxlength="80" class="sg-input w-full">
+                </div>
+                <button type="submit" class="sg-btn sg-btn--borde sg-btn--chico">Buscar</button>
+                @if ($busquedaHistorial)
+                    <a href="{{ route('admin.alumnos.historial-previo.index', ['busqueda' => $busqueda]) }}" class="sg-btn sg-btn--suave sg-btn--chico">Limpiar</a>
+                @endif
+            </form>
+
+            @forelse ($historial as $item)
+                @php
+                    $formId = 'form-historial-' . $item->id_historial;
+                    $condicionNombre = $item->condicion->nombre_condicion ?? '—';
+                    $aprobada = \App\Models\CondicionAlumno::esAprobada($condicionNombre);
+                @endphp
+                <div data-fila-historial class="max-w-2xl mx-auto rounded-2xl border border-[#E3ECF7] bg-[#FBFDFF] p-5 {{ ! $loop->last ? 'mb-4' : '' }}">
+                    <div class="flex flex-wrap items-start justify-between gap-3 mb-4">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="sg-chip sg-chip--chico sg-chip--azul shrink-0"><x-sg.icono nombre="book" /></span>
+                            <div class="min-w-0">
+                                <p class="font-display font-bold text-slate-800 truncate">{{ $item->materia->nombre }}</p>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    @if ($item->materia->anioCursada)
+                                        <span class="text-xs text-slate-400">{{ $item->materia->anioCursada->nombre_anio }}</span>
+                                    @endif
+                                    <span @class([
+                                            'sg-badge sg-badge--sin-punto text-[11px]',
+                                            'sg-badge--verde' => $aprobada,
+                                            'sg-badge--amarillo' => \App\Models\CondicionAlumno::esRegular($condicionNombre) && ! $item->regularidad_vencida,
+                                            'sg-badge--rojo' => $item->regularidad_vencida || $condicionNombre === 'Libre',
+                                            'sg-badge--gris' => $condicionNombre === 'Pendiente',
+                                            'sg-badge--azul' => in_array($condicionNombre, ['Cursando', 'Recursando'], true),
+                                        ])>
+                                        {{ $item->regularidad_vencida ? 'Venció' : \App\Models\CondicionAlumno::etiqueta($condicionNombre) }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
                         @if ($esDireccion)
-                            <th class="px-6 py-3">Motivo de rectificación</th>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button form="{{ $formId }}" type="submit" class="sg-btn sg-btn--borde sg-btn--chico"><x-sg.icono nombre="pencil" class="!h-3.5 !w-3.5" /> Rectificar</button>
+                                <button type="button" data-eliminar-historial="{{ $item->id_historial }}" class="sg-btn sg-btn--peligro sg-btn--chico"><x-sg.icono nombre="trash" class="!h-3.5 !w-3.5" /> Eliminar</button>
+                            </div>
+                        @else
+                            <span class="sg-badge sg-badge--gris sg-badge--sin-punto shrink-0">🔒 Bloqueado</span>
                         @endif
-                        <th class="px-6 py-3"></th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($historial as $item)
-                        @php $formId = 'form-historial-' . $item->id_historial; @endphp
-                        <tr>
-                            <td class="px-6 py-3 font-semibold text-slate-700">
-                                {{ $item->materia->nombre }}
-                                @if ($item->materia->anioCursada)
-                                    <span class="font-normal text-slate-400">({{ $item->materia->anioCursada->nombre_anio }})</span>
-                                @endif
-                            </td>
-                            <td class="px-6 py-3">
-                                <select form="{{ $formId }}" name="id_anio_lectivo" @disabled(! $esDireccion) class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400">
-                                    @foreach ($aniosLectivos as $anio)
-                                        <option value="{{ $anio->id_anio_lectivo }}" @selected($item->id_anio_lectivo == $anio->id_anio_lectivo)>{{ $anio->anio }}</option>
-                                    @endforeach
-                                </select>
-                            </td>
-                            <td class="px-6 py-3">
-                                <select form="{{ $formId }}" name="id_condicion" data-selector-condicion @disabled(! $esDireccion) class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400" style="min-width:165px">
-                                    @include('admin.alumnos.partials.opciones-condicion', ['seleccionada' => $item->id_condicion])
-                                </select>
-                            </td>
-                            <td class="px-6 py-3">
-                                <div data-campo-nota>
-                                    <input form="{{ $formId }}" type="number" step="1" min="1" max="10" name="nota_cursada" value="{{ $item->nota_cursada !== null ? (int) $item->nota_cursada : '' }}" data-input-nota @disabled(! $esDireccion)
-                                           class="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400">
-                                </div>
-                            </td>
-                            <td class="px-6 py-3">
-                                <div data-campo-veces>
-                                    <input form="{{ $formId }}" type="number" step="1" min="1" max="10" name="veces_rendida" value="{{ $item->veces_rendida }}" data-input-veces @disabled(! $esDireccion)
-                                           class="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400">
-                                </div>
-                            </td>
-                            <td class="px-6 py-3">
-                                <div data-campo-equivalencia>
-                                    <input form="{{ $formId }}" type="text" name="institucion_equivalencia" value="{{ $item->institucion_equivalencia }}" data-input-equivalencia maxlength="255" @disabled(! $esDireccion)
-                                           class="w-32 rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400">
-                                </div>
-                            </td>
-                            <td class="px-6 py-3">
-                                <div data-campo-equivalencia>
-                                    <input form="{{ $formId }}" type="text" name="resolucion_equivalencia" value="{{ $item->resolucion_equivalencia }}" data-input-equivalencia maxlength="255" @disabled(! $esDireccion)
-                                           class="w-28 rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400">
-                                </div>
-                            </td>
-                            @if ($esDireccion)
-                                <td class="px-6 py-3">
-                                    <input form="{{ $formId }}" type="text" name="motivo" required minlength="5" maxlength="500" placeholder="Ej: error de carga, Libro X Folio Y"
-                                           class="w-48 rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
-                                </td>
-                            @endif
-                            <td class="px-6 py-3 text-right whitespace-nowrap">
-                                @if ($esDireccion)
-                                    <button form="{{ $formId }}" type="submit" class="text-[#1E4D8C] hover:underline font-semibold text-xs">Rectificar</button>
-                                    <button type="button" data-eliminar-historial="{{ $item->id_historial }}" class="text-red-500 hover:underline font-semibold text-xs ml-2">Eliminar</button>
-                                @else
-                                    <span class="text-slate-400 text-xs">Bloqueado</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ $esDireccion ? 9 : 8 }}" class="px-6 py-10 text-center text-slate-400">Este alumno todavía no tiene historial cargado.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    </div>
+
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="sg-label">Año lectivo</label>
+                            <select form="{{ $formId }}" name="id_anio_lectivo" @disabled(! $esDireccion) class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
+                                @foreach ($aniosLectivos as $anio)
+                                    <option value="{{ $anio->id_anio_lectivo }}" @selected($item->id_anio_lectivo == $anio->id_anio_lectivo)>{{ $anio->anio }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="sg-label">Condición</label>
+                            <select form="{{ $formId }}" name="id_condicion" data-selector-condicion @disabled(! $esDireccion) class="sg-input w-full disabled:bg-slate-50 disabled:text-slate-400">
+                                @include('admin.alumnos.partials.opciones-condicion', ['seleccionada' => $item->id_condicion])
+                            </select>
+                        </div>
+                    </div>
+
+                    <div data-grupo-nota class="grid grid-cols-2 gap-3 mt-3">
+                        <div data-campo-nota>
+                            <label class="sg-label">Nota</label>
+                            <input form="{{ $formId }}" type="number" step="1" min="1" max="10" name="nota_cursada" value="{{ $item->nota_cursada !== null ? (int) $item->nota_cursada : '' }}" data-input-nota @disabled(! $esDireccion)
+                                   class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                        <div data-campo-veces>
+                            <label class="sg-label">Veces rendida</label>
+                            <input form="{{ $formId }}" type="number" step="1" min="1" max="10" name="veces_rendida" value="{{ $item->veces_rendida }}" data-input-veces @disabled(! $esDireccion)
+                                   class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                    </div>
+
+                    <div data-grupo-equivalencia class="grid sm:grid-cols-2 gap-3 mt-3">
+                        <div data-campo-equivalencia>
+                            <label class="sg-label">Institución (equiv.)</label>
+                            <input form="{{ $formId }}" type="text" name="institucion_equivalencia" value="{{ $item->institucion_equivalencia }}" data-input-equivalencia maxlength="255" @disabled(! $esDireccion)
+                                   class="sg-input w-full disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                        <div data-campo-equivalencia>
+                            <label class="sg-label">N° resolución (equiv.)</label>
+                            <input form="{{ $formId }}" type="text" name="resolucion_equivalencia" value="{{ $item->resolucion_equivalencia }}" data-input-equivalencia maxlength="255" @disabled(! $esDireccion)
+                                   class="sg-input w-full disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                    </div>
+
+                    @if ($esDireccion)
+                        <div class="mt-3">
+                            <label class="sg-label">Motivo de rectificación</label>
+                            <input form="{{ $formId }}" type="text" name="motivo" required minlength="5" maxlength="500" placeholder="Ej: error de carga, Libro X Folio Y"
+                                   class="sg-input w-full">
+                        </div>
+                    @endif
+                </div>
+            @empty
+                <x-sg.vacio icono="book">
+                    {{ $busquedaHistorial ? 'Ninguna materia de su historial coincide con la búsqueda.' : 'Este alumno todavía no tiene historial cargado.' }}
+                </x-sg.vacio>
+            @endforelse
+
+            @if ($historial?->hasPages())
+                <x-slot:pie>{{ $historial->links() }}</x-slot:pie>
+            @endif
+        </x-sg.tarjeta>
 
         @if ($esDireccion)
             @foreach ($historial as $item)
@@ -437,7 +463,7 @@
         const RANGO_NOTA = { 'Promocionada': [7, 10], 'Examen Final': [4, 10], 'Equivalencia': [4, 10], 'Final Desaprobado': [1, 3], 'Libre': [1, 3] };
 
         function actualizarCamposPorCondicion(selectCondicion) {
-            const contenedor = selectCondicion.closest('tr') || selectCondicion.closest('form');
+            const contenedor = selectCondicion.closest('tr') || selectCondicion.closest('[data-fila-historial]') || selectCondicion.closest('form');
             if (!contenedor) return;
 
             const nombreCondicion = selectCondicion.selectedOptions[0]?.dataset.nombre;
@@ -498,6 +524,18 @@
                     }
                 }
             });
+
+            // Historial ya cargado (tarjetas, no tabla ni formulario fijo): acá
+            // no hace falta mantener la posición de los campos mientras se
+            // escribe, así que el grupo que no aplica se colapsa del todo
+            // (display:none) en vez de dejar un hueco vacío en la tarjeta.
+            if (contenedor.matches('[data-fila-historial]')) {
+                const grupoNota = contenedor.querySelector('[data-grupo-nota]');
+                if (grupoNota) grupoNota.style.display = sinNota ? 'none' : '';
+
+                const grupoEquivalencia = contenedor.querySelector('[data-grupo-equivalencia]');
+                if (grupoEquivalencia) grupoEquivalencia.style.display = esEquivalencia ? '' : 'none';
+            }
         }
 
         document.querySelectorAll('[data-selector-condicion]').forEach((select) => {

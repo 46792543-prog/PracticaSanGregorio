@@ -47,6 +47,24 @@
     @if ($mesaSeleccionada)
         @include('admin.actas.partials.selector')
 
+        <div class="sg-card sg-revelar mb-6">
+            <div class="sg-card__head">
+                <div class="sg-card__titulo">
+                    <span class="sg-chip sg-chip--chico sg-chip--verde"><x-sg.icono nombre="user-plus" /></span>
+                    <div><h3>Agregar alumno al acta de {{ $condicion === 'libre' ? 'libres' : 'regulares' }}</h3><p>Para agregar a un alumno que no se pudo anotar a esta mesa desde su perfil, anotalo manualmente ingresando su DNI</p></div>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('admin.actas.alumnos.store', $mesaSeleccionada) }}" class="flex flex-wrap items-end gap-3 p-6">
+                @csrf
+                <input type="hidden" name="condicion" value="{{ $condicion }}">
+                <div>
+                    <label class="sg-label">DNI del alumno</label>
+                    <input type="text" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="dni" required class="sg-input">
+                </div>
+                <button type="submit" class="sg-btn sg-btn--borde"><x-sg.icono nombre="plus" /> Agregar</button>
+            </form>
+        </div>
+
         <form method="POST" action="{{ route('admin.actas.cerrar', $mesaSeleccionada) }}">
             @csrf
             <input type="hidden" name="condicion" value="{{ $condicion }}">
@@ -179,7 +197,7 @@
         {{-- Fuera del form del acta (no se pueden anidar formularios): cada botón "Quitar" apunta a uno de estos. --}}
         @foreach ($inscripcionesAceptadas as $inscripcion)
             <form id="quitar-{{ $inscripcion->id_inscripcion }}" method="POST" class="hidden"
-                  action="{{ route('admin.actas.quitar-alumno', [$mesaSeleccionada, $inscripcion, 'orden' => $orden]) }}"
+                  action="{{ route('admin.actas.alumnos.destroy', [$mesaSeleccionada, $inscripcion, 'orden' => $orden]) }}"
                   data-confirm="¿Quitar a {{ $inscripcion->personaAlumno->apellido }}, {{ $inscripcion->personaAlumno->nombre }} del acta? Se le da de baja de la mesa.">
                 @csrf @method('DELETE')
             </form>

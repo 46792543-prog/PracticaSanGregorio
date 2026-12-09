@@ -44,12 +44,25 @@ class HistorialPrevioController extends Controller
                 ->first();
         }
 
+        $busquedaHistorial = trim((string) $request->query('busqueda_historial'));
+
+        // Para los combos ("ya cargada", "falta completar el año anterior") hace
+        // falta TODO el historial, sin el filtro de búsqueda ni la paginación de
+        // la lista de abajo — si no, una materia de otra página o tapada por la
+        // búsqueda se podría volver a cargar por duplicado.
+        $materiasYaCargadas = $alumno
+            ? HistorialAlumno::where('id_persona_alumno', $alumno->id_persona)->pluck('id_materia')->unique()->values()
+            : collect();
+
+        // Historial para mostrar: de a 3, con buscador por materia.
         $historial = $alumno
             ? HistorialAlumno::where('id_persona_alumno', $alumno->id_persona)
                 ->with(['materia.nombreMateria', 'materia.carrera', 'materia.anioCursada', 'anioLectivo', 'condicion'])
+                ->when($busquedaHistorial, fn ($q) => $q->whereHas('materia.nombreMateria', fn ($w) => $w->where('nombre', 'like', "%{$busquedaHistorial}%")))
                 ->orderByDesc('id_historial')
-                ->get()
-            : collect();
+                ->paginate(3, ['*'], 'pagina_historial')
+                ->withQueryString()
+            : null;
 
         $anioIngreso = $alumno?->anioIngresoCarrera();
 
@@ -65,6 +78,7 @@ class HistorialPrevioController extends Controller
 
         return view('admin.alumnos.historial-cargar', [
             'busqueda' => $busqueda,
+            'busquedaHistorial' => $busquedaHistorial,
             'alumno' => $alumno,
             'esDireccion' => $request->user()->accedeADireccion(),
             'anioIngreso' => $anioIngreso,
@@ -78,6 +92,7 @@ class HistorialPrevioController extends Controller
             'aniosLectivos' => AnioLectivo::orderByDesc('anio')->get(),
             'condiciones' => CondicionAlumno::whereIn('nombre_condicion', self::CONDICIONES_DISPONIBLES)->orderBy('id_condicion')->get(),
             'historial' => $historial,
+            'materiasYaCargadas' => $materiasYaCargadas,
         ]);
     }
 

@@ -27,15 +27,19 @@
                 <span class="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent"></span>
             </div>
             <div>
-                <label class="sg-label">SELECCIONAR MATERIA *</label>
-                <select name="id_materia" required class="sg-input w-full">
-                    <option value="">Ej: Fundamentos de Enfermería Básica y Comunitaria</option>
+                <label class="sg-label">CARRERA *</label>
+                <select id="id_carrera_filtro" required class="sg-input w-full">
+                    <option value="">Seleccionar carrera...</option>
                     @foreach ($carreras as $carrera)
-                        <optgroup label="{{ $carrera->nombre_carrera }}">
-                            @foreach ($carrera->materias as $materia)
-                                <option value="{{ $materia->id_materia }}" @selected(old('id_materia', $mesa->id_materia) == $materia->id_materia)>{{ $materia->nombre }}{{ $materia->anioCursada ? ' (' . $materia->anioCursada->nombre_anio . ')' : '' }}</option>
-                            @endforeach
-                        </optgroup>
+                        <option value="{{ $carrera->id_carrera }}" @selected($mesa->materia->id_carrera == $carrera->id_carrera)>{{ $carrera->nombre_carrera }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="sg-label">SELECCIONAR MATERIA *</label>
+                <select name="id_materia" id="id_materia" required class="sg-input w-full">
+                    @foreach ($carreras->firstWhere('id_carrera', $mesa->materia->id_carrera)->materias ?? [] as $materia)
+                        <option value="{{ $materia->id_materia }}" @selected(old('id_materia', $mesa->id_materia) == $materia->id_materia)>{{ $materia->nombre }}{{ $materia->anioCursada ? ' (' . $materia->anioCursada->nombre_anio . ')' : '' }}</option>
                     @endforeach
                 </select>
             </div>
@@ -166,7 +170,7 @@
         <span class="sg-chip sg-chip--marca sg-chip--grande mb-4"><x-sg.icono nombre="info" /></span>
         <h3 class="font-display font-bold text-slate-800 mb-3">Cómo armar la mesa</h3>
         <ol class="space-y-3 text-sm text-slate-600">
-            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0B3D91] text-[11px] font-bold text-white">1</span> Elegí la materia de la carrera.</li>
+            <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0B3D91] text-[11px] font-bold text-white">1</span> Elegí primero la carrera, y después la materia.</li>
             <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0B3D91] text-[11px] font-bold text-white">2</span> El examen debe ser al menos una semana después de abrir la inscripción.</li>
             <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0B3D91] text-[11px] font-bold text-white">3</span> El turno se sugiere solo según el mes del examen.</li>
             <li class="flex gap-3"><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#0B3D91] text-[11px] font-bold text-white">4</span> Un mismo docente no puede ocupar dos roles del tribunal.</li>
@@ -176,7 +180,36 @@
 
     @include('admin.mesas._modales-turnos-llamados')
 
+    @php
+        $materiasPorCarrera = $carreras->mapWithKeys(function ($carrera) {
+            return [$carrera->id_carrera => $carrera->materias->map(function ($materia) {
+                $anio = $materia->anioCursada ? ' (' . $materia->anioCursada->nombre_anio . ')' : '';
+
+                return ['id' => $materia->id_materia, 'nombre' => $materia->nombre . $anio];
+            })];
+        });
+    @endphp
     <script>
+        // Materias agrupadas por carrera, para filtrar el select de materia
+        // según la carrera elegida (una mesa es de una sola carrera).
+        const materiasPorCarrera = @json($materiasPorCarrera);
+
+        const selectCarreraFiltro = document.getElementById('id_carrera_filtro');
+        const selectMateria = document.getElementById('id_materia');
+        selectCarreraFiltro.addEventListener('change', function () {
+            const materias = materiasPorCarrera[this.value] ?? [];
+
+            selectMateria.innerHTML = '';
+            selectMateria.disabled = materias.length === 0;
+
+            if (materias.length === 0) {
+                selectMateria.add(new Option('Esta carrera no tiene materias cargadas', ''));
+                return;
+            }
+
+            materias.forEach(m => selectMateria.add(new Option(m.nombre, m.id)));
+        });
+
         // Fecha mínima del examen: apertura de inscripción + 1 semana.
         const inputApertura = document.getElementById('fecha_inicio_inscripcion');
         const inputExamen = document.getElementById('fecha_examen');

@@ -15,7 +15,7 @@
         <div class="p-6">
             <form method="POST" action="{{ route('director.configuracion-cuotas.store') }}" id="form-configuracion-cuota" data-confirm="¿Guardar esta configuración?" data-confirm-tipo="guardar">
                 @csrf
-                <div class="grid sm:grid-cols-3 gap-4 mb-4">
+                <div class="grid sm:grid-cols-4 gap-4 mb-4">
                     <div>
                         <label class="sg-label">PERÍODO LECTIVO *</label>
                         <select name="id_anio_lectivo" id="select-anio-config" required class="sg-input w-full">
@@ -31,6 +31,16 @@
                                 <option value="{{ $carrera->id_carrera }}" @selected((int) $carrera->id_carrera === (int) old('id_carrera'))>{{ $carrera->nombre_carrera }}</option>
                             @endforeach
                         </select>
+                    </div>
+                    <div id="campo-turno-config" class="hidden">
+                        <label class="sg-label">TURNO</label>
+                        <select name="id_turno_cursada" id="select-turno-config" class="sg-input w-full">
+                            <option value="">Todos (precio general)</option>
+                            @foreach ($turnos as $turno)
+                                <option value="{{ $turno->id_turno_cursada }}" @selected((int) $turno->id_turno_cursada === (int) old('id_turno_cursada'))>{{ $turno->nombre_turno }}</option>
+                            @endforeach
+                        </select>
+                        <p class="text-xs text-slate-400 mt-1">Dejalo en "Todos" salvo que ESE turno cueste distinto.</p>
                     </div>
                     <div>
                         <label class="sg-label">DÍA DE VENCIMIENTO (1-31) *</label>
@@ -101,7 +111,7 @@
             </div>
         </div>
         <div class="p-6">
-            <form method="POST" action="{{ route('director.configuracion-cuotas.aumentos.store') }}" class="grid sm:grid-cols-5 gap-4 items-end">
+            <form method="POST" action="{{ route('director.configuracion-cuotas.aumentos.store') }}" class="grid sm:grid-cols-6 gap-4 items-end">
                 @csrf
                 <div>
                     <label class="sg-label">PERÍODO LECTIVO *</label>
@@ -119,6 +129,15 @@
                             @endforeach
                         </select>
                     </div>
+                <div id="campo-turno-aumento" class="hidden">
+                    <label class="sg-label">TURNO</label>
+                    <select name="aumento_id_turno" id="select-turno-aumento" class="sg-input w-full">
+                        <option value="">Todos (general)</option>
+                        @foreach ($turnos as $turno)
+                            <option value="{{ $turno->id_turno_cursada }}" @selected((int) $turno->id_turno_cursada === (int) old('aumento_id_turno'))>{{ $turno->nombre_turno }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div>
                     <label class="sg-label">A PARTIR DE *</label>
                     <select name="aumento_mes_desde" required class="sg-input w-full">
@@ -149,6 +168,7 @@
                         <tr>
                             <th>Año lectivo</th>
                             <th>Carrera</th>
+                            <th>Turno</th>
                             <th>Desde</th>
                             <th>Monto</th>
                             <th style="text-align:center">Acciones</th>
@@ -162,6 +182,7 @@
                                 <tr>
                                     <td class="font-semibold text-slate-700">{{ $configuracion->anioLectivo->anio }}</td>
                                     <td class="text-slate-500">{{ $configuracion->carrera?->nombre_carrera }}</td>
+                                    <td class="text-slate-500">{{ $configuracion->turnoCursada?->nombre_turno ?? 'General' }}</td>
                                     <td class="text-slate-500">{{ $nombreMesAumento }}</td>
                                     <td class="font-display font-bold text-[#0B3D91]">$ {{ number_format($aumento->monto, 0, ',', '.') }}</td>
                                     <td><div class="flex justify-center gap-1">
@@ -178,7 +199,7 @@
                                 </tr>
                                 {{-- Fila de edición (oculta hasta tocar el lápiz) --}}
                                 <tr id="editar-aumento-{{ $aumento->id_aumento_cuota }}" class="hidden bg-slate-50">
-                                    <td colspan="5">
+                                    <td colspan="6">
                                         <form method="POST" action="{{ route('director.configuracion-cuotas.aumentos.update', $aumento) }}" class="flex flex-wrap items-end gap-3">
                                             @csrf
                                             @method('PUT')
@@ -201,7 +222,7 @@
                             @endforeach
                         @endforeach
                         @unless ($hayAumentos)
-                            <tr><td colspan="5"><x-sg.vacio icono="chart">Todavía no se cargó ningún aumento.</x-sg.vacio></td></tr>
+                            <tr><td colspan="6"><x-sg.vacio icono="chart">Todavía no se cargó ningún aumento.</x-sg.vacio></td></tr>
                         @endunless
                     </tbody>
                 </table>
@@ -222,6 +243,7 @@
                     <tr>
                         <th>Año lectivo</th>
                         <th>Carrera</th>
+                        <th>Turno</th>
                         <th>Monto mensual</th>
                         <th>Período</th>
                         <th>Día de vencimiento</th>
@@ -231,10 +253,17 @@
                     </tr>
                 </thead>
                 <tbody class="sg-filas">
-                    @forelse ($configuraciones->sortBy(fn ($c) => [-$c->anioLectivo->anio, $c->carrera?->nombre_carrera]) as $configuracion)
+                    @forelse ($configuraciones->sortBy(fn ($c) => [-$c->anioLectivo->anio, $c->carrera?->nombre_carrera, $c->id_turno_cursada ?? 0]) as $configuracion)
                         <tr>
                             <td class="font-semibold text-slate-700">{{ $configuracion->anioLectivo->anio }}</td>
                             <td class="text-slate-500">{{ $configuracion->carrera?->nombre_carrera }}</td>
+                            <td class="text-slate-500">
+                                @if ($configuracion->turnoCursada)
+                                    <span class="sg-badge sg-badge--azul sg-badge--sin-punto">{{ $configuracion->turnoCursada->nombre_turno }}</span>
+                                @else
+                                    General
+                                @endif
+                            </td>
                             <td class="font-display font-bold text-[#0B3D91]">
                                 $ {{ number_format($configuracion->monto_mensual, 0, ',', '.') }}
                                 @if ($configuracion->aumentos->isNotEmpty())
@@ -257,10 +286,10 @@
                             </td>
                             <td><div class="flex justify-center gap-1">
                                 {{-- Lápiz: carga esta configuración en el formulario de arriba para modificarla --}}
-                                <button type="button" data-editar-config="{{ $configuracion->id_anio_lectivo }}-{{ $configuracion->id_carrera }}"
+                                <button type="button" data-editar-config="{{ $configuracion->id_anio_lectivo }}-{{ $configuracion->id_carrera }}-{{ $configuracion->id_turno_cursada }}"
                                         class="h-8 w-8 inline-grid place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91] transition-colors" title="Editar configuración"><x-sg.icono nombre="pencil" class="h-4 w-4" /></button>
                                 <form method="POST" action="{{ route('director.configuracion-cuotas.destroy', $configuracion) }}" class="inline"
-                                      data-confirm="¿Eliminar la configuración de {{ $configuracion->carrera?->nombre_carrera }} {{ $configuracion->anioLectivo->anio }}? Se borran sus aumentos y las cuotas impagas de ese año y carrera. Si alguna cuota ya se pagó, no se puede eliminar.">
+                                      data-confirm="¿Eliminar la configuración {{ $configuracion->turnoCursada ? 'del turno ' . $configuracion->turnoCursada->nombre_turno . ' de ' : 'general de' }} {{ $configuracion->carrera?->nombre_carrera }} {{ $configuracion->anioLectivo->anio }}? Se borran sus aumentos y las cuotas impagas que le correspondían. Si alguna ya se pagó, no se puede eliminar.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="h-8 w-8 inline-grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors" title="Eliminar configuración"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
@@ -268,7 +297,7 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr><td colspan="8"><x-sg.vacio icono="settings">Todavía no se configuró ninguna cuota.</x-sg.vacio></td></tr>
+                        <tr><td colspan="9"><x-sg.vacio icono="settings">Todavía no se configuró ninguna cuota.</x-sg.vacio></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -300,15 +329,30 @@
     <script>
         (function () {
             const configuraciones = @json($configuracionesJs);
+            const turnosPorCarrera = @json($turnosPorCarrera);
             const selectAnio = document.getElementById('select-anio-config');
             const selectCarrera = document.getElementById('select-carrera-config');
+            const selectTurno = document.getElementById('select-turno-config');
             const montoInput = document.getElementById('input-monto-mensual');
             const diaInput = document.getElementById('input-dia-vencimiento');
             const interesInput = document.getElementById('input-interes-mora');
 
+            // Solo deja elegir los turnos que esa carrera realmente dicta, y el campo
+            // directamente se esconde si esa carrera tiene un solo turno (o ninguno):
+            // ahí no tiene sentido elegir, siempre es el precio general.
+            function filtrarTurnosDeLaCarrera(selectCarreraEl, selectTurnoEl, campoTurnoEl) {
+                const turnosDeEstaCarrera = (turnosPorCarrera[selectCarreraEl.value] || []).map(String);
+                [...selectTurnoEl.options].slice(1).forEach((o) => { o.hidden = ! turnosDeEstaCarrera.includes(o.value); });
+                if (selectTurnoEl.selectedOptions[0]?.hidden) selectTurnoEl.value = '';
+
+                const mostrar = turnosDeEstaCarrera.length > 1;
+                campoTurnoEl.classList.toggle('hidden', ! mostrar);
+                if (! mostrar) selectTurnoEl.value = '';
+            }
+
             function precargarConfiguracion() {
-                // Clave "año-carrera": cada carrera tiene su propia configuración.
-                const config = configuraciones[selectAnio.value + '-' + selectCarrera.value];
+                // Clave "año-carrera-turno" (turno vacío = general): cada combinación tiene su propia configuración.
+                const config = configuraciones[selectAnio.value + '-' + selectCarrera.value + '-' + selectTurno.value];
                 if (! config) return;
                 sgMiles(montoInput, config.monto_mensual);
                 document.getElementById('input-mes-desde').value = config.mes_desde;
@@ -318,15 +362,30 @@
                 document.getElementById('input-concepto').value = config.concepto ?? '';
             }
 
-            // Lápiz: elige ese año y carrera arriba, carga sus datos y sube al formulario.
+            const campoTurnoConfig = document.getElementById('campo-turno-config');
+
+            // Lápiz: elige ese año, carrera y turno arriba, carga sus datos y sube al formulario.
             document.querySelectorAll('[data-editar-config]').forEach(boton => boton.addEventListener('click', () => {
-                const [anio, carrera] = boton.dataset.editarConfig.split('-');
+                const [anio, carrera, turno] = boton.dataset.editarConfig.split('-');
                 selectAnio.value = anio;
                 selectCarrera.value = carrera;
+                filtrarTurnosDeLaCarrera(selectCarrera, selectTurno, campoTurnoConfig);
+                selectTurno.value = turno === 'null' ? '' : turno;
                 precargarConfiguracion();
                 form.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 montoInput.focus({ preventScroll: true });
             }));
+
+            selectCarrera.addEventListener('change', () => filtrarTurnosDeLaCarrera(selectCarrera, selectTurno, campoTurnoConfig));
+            selectTurno.addEventListener('change', precargarConfiguracion);
+            filtrarTurnosDeLaCarrera(selectCarrera, selectTurno, campoTurnoConfig);
+
+            // Mismo filtro (y escondido si corresponde) en el formulario de Aumentos.
+            const selectCarreraAumento = document.getElementById('select-carrera-aumento');
+            const selectTurnoAumento = document.getElementById('select-turno-aumento');
+            const campoTurnoAumento = document.getElementById('campo-turno-aumento');
+            selectCarreraAumento.addEventListener('change', () => filtrarTurnosDeLaCarrera(selectCarreraAumento, selectTurnoAumento, campoTurnoAumento));
+            filtrarTurnosDeLaCarrera(selectCarreraAumento, selectTurnoAumento, campoTurnoAumento);
 
             // Ojito: muestra el concepto completo.
             const modalConcepto = document.getElementById('modal-concepto');
@@ -344,9 +403,11 @@
             form.addEventListener('submit', function () {
                 const monto = Number(montoInput._sgOculto.value || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
                 const concepto = form.elements.concepto.value.trim() || 'Cuota mensual';
+                const turnoElegido = texto('select-turno-config') || 'Todos (precio general)';
                 form.dataset.confirm = '¿Guardar esta configuración de cuotas con estos datos?\n\n'
                     + `Período lectivo: ${texto('select-anio-config')}\n`
                     + `Carrera: ${texto('select-carrera-config')}\n`
+                    + `Turno: ${turnoElegido}\n`
                     + `Cuotas: de ${texto('input-mes-desde')} a ${texto('input-mes-hasta')}\n`
                     + `Vencimiento: día ${diaInput.value} de cada mes\n`
                     + `Monto de la cuota mensual: $ ${monto}\n`

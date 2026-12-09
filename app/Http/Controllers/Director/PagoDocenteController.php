@@ -66,7 +66,12 @@ class PagoDocenteController extends Controller
         $pago = PagoDocente::create($this->validar($request) + ['id_director_registra' => Auth::user()->id_persona]);
         $this->asentarEnCajaSiPagado($pago);
 
-        return back()->with('status', 'Se registró el pago al docente correctamente.');
+        // Redirect explícito (no back()): si se vino desde "Registrar pago" en
+        // Liquidación por materia, la URL de origen trae ?nuevo=&periodo_nuevo=
+        // y back() volvería a esa misma URL, reabriendo el modal con el mismo
+        // docente — que ya quedó deshabilitado por tener el pago recién
+        // guardado, dejando el combo en blanco y listo para un envío inválido.
+        return redirect()->route('director.pagos-docentes.index')->with('status', 'Se registró el pago al docente correctamente.');
     }
 
     // Editar un pago (para corregir errores de tipeo). El egreso de caja se
@@ -95,9 +100,17 @@ class PagoDocenteController extends Controller
     }
 
     // Eliminar un pago, junto con su egreso en el Libro de Caja (si tenía).
-    public function destroy(PagoDocente $pago): RedirectResponse
+    // Motivo obligatorio: queda guardado en Auditoría junto con la baja.
+    public function destroy(Request $request, PagoDocente $pago): RedirectResponse
     {
+        $motivo = $request->validate(['motivo' => ['required', 'string', 'min:5', 'max:500']], [
+            'motivo.required' => 'Indicá el motivo de la eliminación del pago.',
+            'motivo.min' => 'El motivo es muy corto: contá brevemente por qué se elimina.',
+        ])['motivo'];
+
         $pago->movimientoCaja?->delete();
+
+        Auditor::conMotivo($motivo);
         $pago->delete();
 
         return back()->with('status', 'Se eliminó el pago al docente.');
@@ -117,18 +130,14 @@ class PagoDocenteController extends Controller
             'observaciones' => ['nullable', 'string', 'max:255'],
         ]);
 
-        // El monto no se escribe: sale de las horas cátedra designadas del docente
-        // en ese mes (horas semanales × 4 × valor de la hora según el tipo).
+        // El monto no se escribe: sale de las materias designadas del docente
+        // en ese mes (suma del precio mensual configurado de cada una).
         $liquidacion = LiquidacionDocente::calcular((int) $data['id_profesor'], Carbon::parse($data['periodo'] . '-01'));
         if ($liquidacion['detalle']->isEmpty()) {
-            throw ValidationException::withMessages(['id_profesor' => 'Este docente no tiene horas cátedra designadas en ese mes: no hay monto para liquidar.']);
+            throw ValidationException::withMessages(['id_profesor' => 'Este docente no tiene materias designadas en ese mes: no hay monto para liquidar.']);
         }
-        if ($liquidacion['tipos_sin_valor']->isNotEmpty()) {
-            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el valor de la hora cátedra para: ' . $liquidacion['tipos_sin_valor']->join(', ') . ' (en Liquidación de horas).']);
-        }
-
-        if ($liquidacion['total'] <= 0) {
-            throw ValidationException::withMessages(['id_profesor' => 'Las inasistencias injustificadas cubren todas sus horas del mes: no hay monto para pagar.']);
+        if ($liquidacion['materias_sin_precio']->isNotEmpty()) {
+            throw ValidationException::withMessages(['id_profesor' => 'Falta cargar el precio mensual de: ' . $liquidacion['materias_sin_precio']->join(', ') . ' (en Liquidación por materia).']);
         }
 
         $data['periodo'] .= '-01';

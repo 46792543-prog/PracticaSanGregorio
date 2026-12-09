@@ -93,12 +93,14 @@
                                 <button type="button" title="Editar pago" onclick="abrirPago(JSON.parse(this.dataset.pago))"
                                         data-pago="{{ json_encode(['id' => $pago->id_pago_docente, 'id_profesor' => $pago->id_profesor, 'periodo' => $pago->periodo->format('Y-m'), 'fecha_pago' => $pago->fecha_pago->toDateString(), 'monto' => (float) $pago->monto, 'id_metodo_pago_docente' => $pago->id_metodo_pago_docente, 'id_estado_pago_docente' => $pago->id_estado_pago_docente, 'observaciones' => $pago->observaciones]) }}"
                                         class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-blue-50 hover:text-[#0B3D91] transition-colors"><x-sg.icono nombre="pencil" class="h-4 w-4" /></button>
-                                <form method="POST" action="{{ route('director.pagos-docentes.destroy', $pago) }}"
-                                      data-confirm="¿Eliminar el pago a {{ $pago->profesor->apellido }}, {{ $pago->profesor->nombre }}? Si estaba pagado, también se borra su egreso en caja.">
+                                <form id="form-eliminar-pago-{{ $pago->id_pago_docente }}" method="POST" action="{{ route('director.pagos-docentes.destroy', $pago) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" title="Eliminar pago" class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
+                                    <input type="hidden" name="motivo" data-campo-motivo-eliminar>
                                 </form>
+                                <button type="button" title="Eliminar pago"
+                                        onclick="abrirEliminarPago('form-eliminar-pago-{{ $pago->id_pago_docente }}', '{{ addslashes($pago->profesor->apellido) }}, {{ addslashes($pago->profesor->nombre) }}')"
+                                        class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
                             </div></td>
                         </tr>
                     @empty
@@ -231,6 +233,25 @@
         </div>
     </div>
 
+    {{-- Modal: eliminar pago (motivo obligatorio, igual que al editar) --}}
+    <div id="modal-eliminar-pago" class="hidden fixed inset-0 bg-[#04153A]/50 backdrop-blur-sm z-[90] items-center justify-center p-4">
+        <div class="sg-modal bg-white rounded-3xl shadow-2xl ring-1 ring-slate-200/60 w-full max-w-sm p-6 text-center">
+            <span class="sg-chip sg-chip--amarillo mx-auto mb-3"><x-sg.icono nombre="alert" /></span>
+            <h3 class="font-display font-bold text-slate-800 mb-2">Eliminar pago</h3>
+            <p id="texto-eliminar-pago" class="text-sm text-slate-600 mb-5"></p>
+            <div class="text-left mb-5">
+                <label class="sg-label">¿Por qué se elimina este pago? *</label>
+                <textarea id="input-motivo-eliminar-pago" rows="2" maxlength="500"
+                          placeholder="Ej: se cargó el pago por error" class="sg-input w-full"></textarea>
+                <p id="error-motivo-eliminar-pago" class="hidden text-xs text-red-500 mt-1">Escribí el motivo (al menos 5 letras).</p>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" onclick="cerrarModal('modal-eliminar-pago')" class="sg-btn sg-btn--borde flex-1 justify-center">Cancelar</button>
+                <button type="button" onclick="confirmarEliminarPago()" class="sg-btn sg-btn--peligro flex-1 justify-center"><x-sg.icono nombre="trash" /> Sí, eliminar</button>
+            </div>
+        </div>
+    </div>
+
     {{-- Modal: nuevo método de pago --}}
     <div id="modal-metodo-pago" class="hidden fixed inset-0 bg-[#04153A]/50 backdrop-blur-sm z-[80] items-center justify-center p-4">
         <div class="sg-modal bg-white rounded-3xl shadow-2xl ring-1 ring-slate-200/60 w-full max-w-sm p-6">
@@ -319,7 +340,7 @@
 
         document.getElementById('input-pago-periodo').addEventListener('change', () => { actualizarProfesoresDisponibles(); calcularMonto(); });
 
-        // Monto bloqueado: lo pide al servidor según las horas cátedra del docente en ese mes.
+        // Monto bloqueado: lo pide al servidor según las materias designadas del docente en ese mes.
         let montoCalculado = null;
         async function calcularMonto() {
             const profesor = document.getElementById('input-pago-profesor').value;
@@ -331,25 +352,21 @@
             input.value = '';
             document.getElementById('boton-detalle-monto').disabled = true;
             detalle.className = 'text-xs text-slate-400 mt-1';
-            if (!profesor || !periodo) { detalle.textContent = 'Horas semanales × 4 × valor de la hora cátedra, menos inasistencias injustificadas.'; return; }
+            if (!profesor || !periodo) { detalle.textContent = 'Suma del precio mensual configurado de cada materia que dicta.'; return; }
 
             detalle.textContent = 'Calculando...';
             try {
-                const r = await fetch(`{{ route('director.liquidacion-horas.calcular') }}?profesor=${profesor}&periodo=${periodo}`, { headers: { Accept: 'application/json' } });
+                const r = await fetch(`{{ route('director.liquidacion-materias.calcular') }}?profesor=${profesor}&periodo=${periodo}`, { headers: { Accept: 'application/json' } });
                 const liq = await r.json();
                 if (!r.ok) throw new Error();
                 if (!liq.detalle.length) {
-                    detalle.textContent = 'Este docente no tiene horas cátedra designadas en ese mes.';
-                } else if (liq.tipos_sin_valor.length) {
-                    detalle.textContent = 'Falta cargar el valor de la hora cátedra para: ' + liq.tipos_sin_valor.join(', ') + ' (en Liquidación de horas).';
-                } else if (liq.total <= 0) {
-                    detalle.textContent = 'Las inasistencias injustificadas cubren todas sus horas del mes: no hay monto para pagar.';
+                    detalle.textContent = 'Este docente no tiene materias designadas en ese mes.';
+                } else if (liq.materias_sin_precio.length) {
+                    detalle.textContent = 'Falta cargar el precio mensual de: ' + liq.materias_sin_precio.join(', ') + ' (en Liquidación por materia).';
                 } else {
                     montoCalculado = liq.total;
                     input.value = pesos(liq.total);
-                    detalle.textContent = liq.horas_falta
-                        ? `Incluye descuento de ${liq.horas_falta} h por inasistencias. Tocá el ojito para ver el detalle.`
-                        : 'Sin descuentos por inasistencias en este período. Tocá el ojito para ver el detalle.';
+                    detalle.textContent = 'Tocá el ojito para ver el detalle por materia.';
                     detalle.className = 'text-xs text-emerald-600 mt-1';
                     armarDetalleMonto(liq, pesos);
                     document.getElementById('boton-detalle-monto').disabled = false;
@@ -363,7 +380,7 @@
         }
         actualizarProfesoresDisponibles();
 
-        // Detalle del monto (ventana del ojito): por materia horas, valor, inasistencias y descuento.
+        // Detalle del monto (ventana del ojito): precio de cada materia designada.
         function armarDetalleMonto(liq, pesos) {
             const docente = document.getElementById('input-pago-profesor').selectedOptions[0]?.dataset.nombreBase ?? '';
             const [anio, mes] = document.getElementById('input-pago-periodo').value.split('-');
@@ -373,21 +390,10 @@
                 <div class="rounded-2xl border border-slate-200 p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div><p class="font-semibold text-slate-800">${d.materia}</p><p class="text-xs text-slate-400">${d.carrera ?? ''} · ${d.tipo}</p></div>
-                        <p class="font-display font-bold text-[#0B3D91] whitespace-nowrap">${pesos(d.subtotal)}</p>
+                        <p class="font-display font-bold text-[#0B3D91] whitespace-nowrap">${pesos(d.precio)}</p>
                     </div>
-                    <div class="mt-2 text-sm text-slate-600 space-y-0.5">
-                        <p>${d.horas_semanales} h semanales × 4 = <strong>${d.horas_mes} h</strong> en el mes</p>
-                        <p>${d.horas_mes} h × ${pesos(d.valor_hora)} (hora cátedra ${d.tipo} · ${d.carrera ?? ''}) = <strong>${pesos(d.bruto)}</strong></p>
-                        ${d.horas_falta ? `<p class="text-red-600">− ${d.horas_falta} h de inasistencias × ${pesos(d.valor_hora)} = <strong>− ${pesos(d.descuento)}</strong></p>` : ''}
-                    </div>
-                    ${d.faltas.length ? `<div class="mt-2 border-t border-slate-100 pt-2 text-xs space-y-0.5">
-                        <p class="font-bold uppercase tracking-wider text-slate-400">Inasistencias</p>
-                        ${d.faltas.map(f => `<p class="${f.justificada ? 'text-slate-400' : 'text-red-600'}">${f.fecha} · ${f.horas} h · ${f.tipo} — ${f.justificada ? 'no descuenta' : 'descuenta'}</p>`).join('')}
-                    </div>` : ''}
                 </div>`).join('');
             document.getElementById('detalle-monto-totales').innerHTML = `
-                <div class="flex justify-between text-slate-600"><span>Total horas cátedra (${liq.horas_mes} h)</span><span>${pesos(liq.bruto)}</span></div>
-                <div class="flex justify-between ${liq.descuento ? 'text-red-600' : 'text-slate-400'}"><span>Descuento por inasistencias (${liq.horas_falta} h)</span><span>− ${pesos(liq.descuento)}</span></div>
                 <div class="flex justify-between border-t border-slate-200 pt-2 font-display font-extrabold text-lg text-[#0B3D91]"><span>Monto a pagar</span><span>${pesos(liq.total)}</span></div>`;
         }
 
@@ -453,6 +459,29 @@
             }
             if (!pagoEditando) motivo.value = ''; // al registrar no se manda motivo
             formPago.submit();
+        }
+
+        // Eliminar pago: motivo obligatorio, igual criterio que al editar.
+        let formAEliminar = null;
+
+        function abrirEliminarPago(idForm, nombreDocente) {
+            formAEliminar = document.getElementById(idForm);
+            document.getElementById('texto-eliminar-pago').textContent =
+                `¿Eliminar el pago a ${nombreDocente}? Si estaba pagado, también se borra su egreso en caja.`;
+            document.getElementById('input-motivo-eliminar-pago').value = '';
+            document.getElementById('error-motivo-eliminar-pago').classList.add('hidden');
+            abrirModal('modal-eliminar-pago');
+        }
+
+        function confirmarEliminarPago() {
+            const motivo = document.getElementById('input-motivo-eliminar-pago');
+            if (motivo.value.trim().length < 5) {
+                document.getElementById('error-motivo-eliminar-pago').classList.remove('hidden');
+                motivo.focus();
+                return;
+            }
+            formAEliminar.querySelector('[data-campo-motivo-eliminar]').value = motivo.value.trim();
+            formAEliminar.submit();
         }
 
         @if (! $errors->any() && request('nuevo'))

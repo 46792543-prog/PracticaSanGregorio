@@ -154,7 +154,8 @@ class MesaExamenController extends Controller
 
         // Si el mes anterior queda antes de que arranque el período de cobro
         // (por defecto marzo), todavía no hay ninguna cuota que exigir.
-        $mesDesde = ConfiguracionCuota::de($idAnio, $idCarrera)?->mes_desde ?? 3;
+        $turnoAlumno = $alumno->inscripcionCarreraActiva($idCarrera)?->id_turno_cursada;
+        $mesDesde = ConfiguracionCuota::de($idAnio, $idCarrera, $turnoAlumno)?->mes_desde ?? 3;
 
         if ($mesRequerido >= $mesDesde && ! $alumno->cuotaDelMesPagada($idAnio, $mesRequerido, $idCarrera)) {
             $nombreMes = Mes::find($mesRequerido)?->nombre_mes ?? 'ese mes';

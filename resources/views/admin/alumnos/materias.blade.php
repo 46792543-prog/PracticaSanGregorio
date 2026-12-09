@@ -10,8 +10,15 @@
 
     <div class="sg-aviso sg-aviso--alerta mb-6 sg-revelar">
         <x-sg.icono nombre="info" class="h-5 w-5 shrink-0" />
-        <span>Los avisos en rojo son solo informativos — secretaría puede inscribir igual en casos excepcionales.</span>
+        <span>Los avisos en rojo son solo informativos — secretaría puede inscribir igual en casos excepcionales, confirmándolo abajo.</span>
     </div>
+
+    @error('confirmar_bloqueo')
+        <div class="sg-aviso sg-aviso--error mb-6 sg-revelar">
+            <x-sg.icono nombre="alert" class="h-5 w-5 shrink-0" />
+            <span>{{ $message }}</span>
+        </div>
+    @enderror
 
     <form method="POST" action="{{ route('admin.alumnos.materias.store', $alumno) }}">
         <input type="hidden" name="id_carrera" value="{{ $inscripcion->id_carrera }}">
@@ -53,7 +60,11 @@
             @endforeach
         </div>
 
-        <div class="sticky bottom-4 mt-6 flex justify-end gap-3 rounded-2xl bg-white/90 backdrop-blur border border-slate-200 p-3 shadow-lg sg-revelar">
+        <div class="sticky bottom-4 mt-6 flex flex-wrap items-center justify-end gap-3 rounded-2xl bg-white/90 backdrop-blur border border-slate-200 p-3 shadow-lg sg-revelar">
+            <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                <input type="checkbox" name="confirmar_bloqueo" value="1" class="h-4 w-4 rounded border-slate-300 text-[#0B3D91] focus:ring-[#0B3D91]">
+                Confirmar inscripción igual, a pesar del bloqueo
+            </label>
             <a href="{{ route('admin.alumnos.show', [$alumno, 'carrera' => $inscripcion->id_carrera]) }}" class="sg-btn sg-btn--borde">Cancelar</a>
             <button type="submit" class="sg-btn sg-btn--primario">
                 <x-sg.icono nombre="check-circle" /> Inscribir a las materias seleccionadas

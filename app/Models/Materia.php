@@ -26,6 +26,7 @@ class Materia extends Model
         'version_plan',
         'activa',
         'horas_catedra',
+        'precio_mensual',
         'cupof',
         'es_taller',
         'requiere_anios_previos_aprobados',
@@ -36,6 +37,7 @@ class Materia extends Model
     protected $casts = [
         'activa' => 'boolean',
         'horas_catedra' => 'integer',
+        'precio_mensual' => 'decimal:2',
         'es_taller' => 'boolean',
         'requiere_anios_previos_aprobados' => 'boolean',
         'limite_aprobacion_dia' => 'integer',
