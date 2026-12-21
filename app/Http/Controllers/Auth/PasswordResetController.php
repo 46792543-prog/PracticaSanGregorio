@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -18,6 +19,8 @@ use Illuminate\View\View;
 class PasswordResetController extends Controller
 {
     private const CODIGO_VIGENCIA_MINUTOS = 15;
+
+    private const MAX_INTENTOS_CODIGO = 5;
 
     public function solicitarForm(): View
     {
@@ -81,10 +84,26 @@ class PasswordResetController extends Controller
 
         $vencido = ! $registro || now()->diffInMinutes($registro->created_at) > self::CODIGO_VIGENCIA_MINUTOS;
 
+        // Tope de intentos por cuenta (no solo por IP): con 6 dígitos, alguien
+        // que cambie de IP podría ir probando códigos. Al quinto error el
+        // código se anula y hay que pedir uno nuevo.
+        $claveIntentos = 'codigo-recuperacion|' . mb_strtolower($email);
+
         if ($vencido || ! Hash::check($request->codigo, $registro->token)) {
+            RateLimiter::hit($claveIntentos, self::CODIGO_VIGENCIA_MINUTOS * 60);
+
+            if (RateLimiter::tooManyAttempts($claveIntentos, self::MAX_INTENTOS_CODIGO)) {
+                DB::table('password_resets')->where('email', $email)->delete();
+                RateLimiter::clear($claveIntentos);
+
+                return back()->withErrors(['codigo' => 'Ingresaste un código incorrecto demasiadas veces. Pedí un código nuevo.']);
+            }
+
             return back()->withErrors(['codigo' => 'El código ingresado no es válido o expiró.']);
         }
 
+        RateLimiter::clear($claveIntentos);
+        $request->session()->regenerate();
         session(['password_reset_verificado' => true]);
 
         return redirect()->route('password.nueva');

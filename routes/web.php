@@ -109,7 +109,7 @@ Route::middleware(['auth', 'alumno', 'clave.cambiada'])->group(function () {
 | Panel de Secretaría / Administrador
 |--------------------------------------------------------------------------
 */
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff', 'clave.cambiada'])->group(function () {
     Route::get('/panel', [AdminPanelController::class, 'index'])->name('panel.index');
 
     Route::get('/alertas', [AdminAlertaController::class, 'index'])->name('alertas.index');
@@ -245,7 +245,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff'])->group(fun
 | Panel de Dirección
 |--------------------------------------------------------------------------
 */
-Route::prefix('director')->name('director.')->middleware(['auth', 'director'])->group(function () {
+Route::prefix('director')->name('director.')->middleware(['auth', 'director', 'clave.cambiada'])->group(function () {
     Route::get('/panel', [DirectorPanelController::class, 'index'])->name('panel.index');
 
     Route::get('/alertas', [AlertaController::class, 'index'])->name('alertas.index');

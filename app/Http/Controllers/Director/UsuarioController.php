@@ -50,14 +50,14 @@ class UsuarioController extends Controller
 
     public function create(): View
     {
-        $roles = Rol::where('nombre_rol', '!=', 'Alumno')->orderBy('nombre_rol')->get();
+        $roles = $this->rolesAsignables()->orderBy('nombre_rol')->get();
 
         return view('director.usuarios.create', ['roles' => $roles, 'rolesProtegidos' => self::ROLES_PROTEGIDOS]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $rolesPermitidos = Rol::where('nombre_rol', '!=', 'Alumno')->pluck('id_rol');
+        $rolesPermitidos = $this->rolesAsignables()->pluck('id_rol');
 
         $data = $request->validate([
             'dni' => ['required', 'digits:8'],
@@ -113,15 +113,19 @@ class UsuarioController extends Controller
     public function edit(Usuario $usuario): View
     {
         abort_unless($usuario->rol && in_array($usuario->rol->nombre_rol, self::ROLES_STAFF, true), 404);
+        $this->autorizarSobre($usuario);
 
-        $roles = Rol::whereIn('nombre_rol', self::ROLES_STAFF)->orderBy('nombre_rol')->get();
+        $roles = $this->rolesAsignables()->whereIn('nombre_rol', self::ROLES_STAFF)->orderBy('nombre_rol')->get();
 
         return view('director.usuarios.edit', ['usuario' => $usuario, 'roles' => $roles]);
     }
 
     public function update(Request $request, Usuario $usuario): RedirectResponse
     {
-        $rolesPermitidos = Rol::whereIn('nombre_rol', self::ROLES_STAFF)->pluck('id_rol');
+        abort_unless($usuario->rol && in_array($usuario->rol->nombre_rol, self::ROLES_STAFF, true), 404);
+        $this->autorizarSobre($usuario);
+
+        $rolesPermitidos = $this->rolesAsignables()->whereIn('nombre_rol', self::ROLES_STAFF)->pluck('id_rol');
 
         $data = $request->validate([
             'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')->ignore($usuario->id_persona, 'id_persona')],
@@ -148,6 +152,7 @@ class UsuarioController extends Controller
     public function baja(Usuario $usuario): RedirectResponse
     {
         abort_if($usuario->id_usuario === Auth::user()->id_usuario, 403, 'No podés darte de baja a vos mismo.');
+        $this->autorizarSobre($usuario);
 
         $usuario->update(['id_estado' => EstadoUsuario::where('nombre_estado', 'Inactivo')->value('id_estado')]);
 
@@ -156,6 +161,8 @@ class UsuarioController extends Controller
 
     public function reactivar(Usuario $usuario): RedirectResponse
     {
+        $this->autorizarSobre($usuario);
+
         $usuario->update(['id_estado' => EstadoUsuario::where('nombre_estado', 'Activo')->value('id_estado')]);
 
         return redirect()->route('director.usuarios.index')->with('status', 'Usuario reactivado.');
@@ -163,6 +170,8 @@ class UsuarioController extends Controller
 
     public function reenviarClave(Usuario $usuario): RedirectResponse
     {
+        $this->autorizarSobre($usuario);
+
         $clave = $this->generarClave($usuario->dni);
 
         $usuario->update([
@@ -242,6 +251,27 @@ class UsuarioController extends Controller
         }
 
         return back()->withErrors(['nombre_rol' => $mensaje]);
+    }
+
+    /**
+     * Roles que el usuario logueado puede dar: nunca Alumno (eso es de
+     * secretaría) y Director solo si quien lo da es Director. Si no, un
+     * Secretario Administrativo podría crearse o asignarse ese rol.
+     */
+    private function rolesAsignables()
+    {
+        return Rol::where('nombre_rol', '!=', 'Alumno')
+            ->when(! Auth::user()->esDirector(), fn ($q) => $q->where('nombre_rol', '!=', 'Director'));
+    }
+
+    /**
+     * Las cuentas de Director solo las maneja un Director: si no, quien
+     * entra al panel de dirección podría cambiarle el email o la clave al
+     * Director y quedarse con su cuenta.
+     */
+    private function autorizarSobre(Usuario $usuario): void
+    {
+        abort_if($usuario->esDirector() && ! Auth::user()->esDirector(), 403, 'Solo un Director puede modificar la cuenta de un Director.');
     }
 
     private function generarClave(string $dni): string
