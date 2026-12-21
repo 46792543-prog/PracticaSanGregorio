@@ -138,6 +138,20 @@ class CircuitosCompletosTest extends TestCase
         $this->get('/panel')->assertOk();
     }
 
+    /** Un nombre de materia con comillas no puede inyectar JavaScript en el portal del alumno. */
+    public function test_nombre_de_materia_no_inyecta_javascript(): void
+    {
+        [$persona, $usuario, $insc] = $this->altaAlumno();
+        [$materia] = $this->materiasLibresDeCorrelativas($persona, $insc, 1);
+        $this->historial($persona, $materia, $insc->id_anio_lectivo, 'Regular');
+        $mesa = $this->mesa($materia, $insc->id_anio_lectivo);
+        $materia->nombreMateria->update(['nombre' => "Prueba'); alert(1); //"]);
+
+        $this->actingAs($usuario)->get('/mesas-examen?turno='.$mesa->id_turno)->assertOk()
+            ->assertDontSee("abrirModalInscripcion('Prueba&#039;", false)
+            ->assertSee('Prueba\u0027); alert(1);', false);
+    }
+
     public function test_mesa_regular_inscripcion_baja_y_acta(): void
     {
         [$persona, $usuario, $insc] = $this->altaAlumno();

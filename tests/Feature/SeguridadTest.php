@@ -183,4 +183,20 @@ class SeguridadTest extends TestCase
             'dni' => '99887766', 'apellido' => 'Prueba', 'nombre' => 'Prueba', 'email' => 'nuevo.director.prueba@gmail.com', 'id_rol' => $idDirector,
         ])->assertSessionHasErrors('id_rol');
     }
+
+    public function test_no_hay_api_expuesta(): void
+    {
+        $this->actingAs($this->usuarioConRol('Director'))->getJson('/api/user')->assertNotFound();
+    }
+
+    public function test_login_con_recordarme_no_rompe(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $usuario = $this->usuarioConRol('Secretario');
+        $usuario->update(['password' => Hash::make('ClavePrueba123')]);
+
+        $this->post('/login', ['email' => $usuario->email, 'password' => 'ClavePrueba123', 'remember' => '1'])
+            ->assertRedirect();
+        $this->assertAuthenticatedAs($usuario);
+    }
 }

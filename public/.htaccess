@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Nunca servir archivos ocultos (.env, .git, .htpasswd...), salvo .well-known (certificados).
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # En storage/ (imágenes subidas) nunca se ejecuta PHP.
+    RewriteRule ^storage/.*\.(php[0-9]?|phtml|phar)$ - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

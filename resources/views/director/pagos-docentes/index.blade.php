@@ -99,7 +99,7 @@
                                     <input type="hidden" name="motivo" data-campo-motivo-eliminar>
                                 </form>
                                 <button type="button" title="Eliminar pago"
-                                        onclick="abrirEliminarPago('form-eliminar-pago-{{ $pago->id_pago_docente }}', '{{ addslashes($pago->profesor->apellido) }}, {{ addslashes($pago->profesor->nombre) }}')"
+                                        onclick="abrirEliminarPago('form-eliminar-pago-{{ $pago->id_pago_docente }}', {{ \Illuminate\Support\Js::from($pago->profesor->apellido . ', ' . $pago->profesor->nombre) }})"
                                         class="h-8 w-8 grid place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"><x-sg.icono nombre="trash" class="h-4 w-4" /></button>
                             </div></td>
                         </tr>
@@ -342,6 +342,10 @@
 
         // Monto bloqueado: lo pide al servidor según las materias designadas del docente en ese mes.
         let montoCalculado = null;
+        function escaparHtml(t) {
+            return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+        }
+
         async function calcularMonto() {
             const profesor = document.getElementById('input-pago-profesor').value;
             const periodo = document.getElementById('input-pago-periodo').value;
@@ -389,7 +393,7 @@
             document.getElementById('detalle-monto-cuerpo').innerHTML = liq.detalle.map(d => `
                 <div class="rounded-2xl border border-slate-200 p-4">
                     <div class="flex items-start justify-between gap-3">
-                        <div><p class="font-semibold text-slate-800">${d.materia}</p><p class="text-xs text-slate-400">${d.carrera ?? ''} · ${d.tipo}</p></div>
+                        <div><p class="font-semibold text-slate-800">${escaparHtml(d.materia)}</p><p class="text-xs text-slate-400">${escaparHtml(d.carrera ?? '')} · ${escaparHtml(d.tipo)}</p></div>
                         <p class="font-display font-bold text-[#0B3D91] whitespace-nowrap">${pesos(d.precio)}</p>
                     </div>
                 </div>`).join('');
