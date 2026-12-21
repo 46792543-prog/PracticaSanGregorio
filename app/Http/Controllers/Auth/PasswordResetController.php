@@ -45,7 +45,13 @@ class PasswordResetController extends Controller
                 ['token' => Hash::make($codigo), 'created_at' => now()]
             );
 
-            Mail::to($usuario->email)->send(new CodigoRecuperacionMail($codigo));
+            // Si el correo falla no se muestra un error: eso delataría que la
+            // cuenta existe (con un email inventado nunca fallaría).
+            try {
+                Mail::to($usuario->email)->send(new CodigoRecuperacionMail($codigo));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         // El código solo se muestra en pantalla (modo demo sin servidor de correo)

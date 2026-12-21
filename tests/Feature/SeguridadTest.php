@@ -88,6 +88,65 @@ class SeguridadTest extends TestCase
         $this->actingAs($alumno)->post('/director/usuarios/nuevo', [])->assertForbidden();
     }
 
+    public function test_desde_alumnos_no_se_puede_tocar_al_personal(): void
+    {
+        $director = $this->usuarioConRol('Director');
+        $secretario = $this->usuarioConRol('Secretario');
+        $emailAntes = $director->email;
+
+        $this->actingAs($secretario)->put("/admin/alumnos/{$director->id_persona}/datos", [
+            'nombre' => 'X', 'apellido' => 'Y', 'dni' => $director->persona->dni, 'email' => 'atacante1@gmail.com', 'accion' => 'enviar_codigo',
+        ])->assertNotFound();
+        $this->assertSame($emailAntes, $director->fresh()->email);
+
+        $this->get("/admin/alumnos/{$director->id_persona}")->assertNotFound();
+        $this->put("/admin/alumnos/{$director->id_persona}/baja")->assertNotFound();
+
+        // Con un alumno de verdad, sigue funcionando.
+        $alumno = $this->usuarioConRol('Alumno');
+        $this->get("/admin/alumnos/{$alumno->id_persona}")->assertOk();
+    }
+
+    public function test_cambiar_la_clave_cierra_las_otras_sesiones(): void
+    {
+        $alumno = $this->usuarioConRol('Alumno');
+        $this->actingAs($alumno)->get('/panel')->assertOk();
+
+        // Otra sesión (u otra persona) le cambia la contraseña.
+        $alumno->update(['password' => Hash::make('OtraClave99')]);
+
+        $this->get('/panel')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_excel_no_ejecuta_formulas(): void
+    {
+        $director = $this->usuarioConRol('Director');
+        $concepto = \App\Models\ConceptoCaja::whereHas('tipoMovimiento', fn ($q) => $q->where('nombre_tipo', 'Egreso'))
+            ->where('nombre_concepto', '!=', \App\Models\MovimientoCaja::HONORARIOS_DOCENTES)->firstOrFail();
+        $this->actingAs($director)->post('/director/caja/egresos', [
+            'id_concepto' => $concepto->id_concepto, 'concepto' => '=HYPERLINK("http://malo.example","clic")', 'monto' => 10,
+            'fecha_movimiento' => today()->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        $respuesta = $this->get('/director/caja/excel')->assertOk();
+        $archivo = tempnam(sys_get_temp_dir(), 'caja') . '.xlsx';
+        file_put_contents($archivo, $respuesta->streamedContent() ?: file_get_contents($respuesta->baseResponse->getFile()->getPathname()));
+        $hoja = \PhpOffice\PhpSpreadsheet\IOFactory::load($archivo)->getActiveSheet();
+        @unlink($archivo);
+
+        $formulas = 0;
+        $encontrada = false;
+        foreach ($hoja->getRowIterator() as $fila) {
+            foreach ($fila->getCellIterator() as $celda) {
+                $formulas += $celda->getDataType() === \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA ? 1 : 0;
+                $encontrada = $encontrada || str_starts_with((string) $celda->getValue(), '=HYPERLINK');
+            }
+        }
+        $this->assertTrue($encontrada, 'el texto tiene que estar en el Excel');
+        $this->assertSame(0, $formulas, 'ninguna celda puede ser fórmula');
+    }
+
     public function test_alumno_no_cambia_dni_ni_email_sin_clave(): void
     {
         $u = $this->usuarioConRol('Alumno');
