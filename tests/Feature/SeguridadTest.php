@@ -59,6 +59,35 @@ class SeguridadTest extends TestCase
         $this->assertFalse(DB::table('password_resets')->where('email', $u->email)->exists(), 'el código tenía que anularse');
     }
 
+    public function test_codigo_de_recuperacion_vence_a_los_15_minutos(): void
+    {
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $u = $this->usuarioConRol('Alumno');
+        RateLimiter::clear('codigo-recuperacion|' . mb_strtolower($u->email));
+
+        DB::table('password_resets')->updateOrInsert(['email' => $u->email], ['token' => Hash::make('123456'), 'created_at' => now()->subMinutes(16)]);
+        $this->withSession(['password_reset_email' => $u->email])->post('/recuperar-contrasena/verificar', ['codigo' => '123456'])
+            ->assertSessionHasErrors('codigo');
+
+        DB::table('password_resets')->where('email', $u->email)->update(['created_at' => now()->subMinutes(5)]);
+        $this->withSession(['password_reset_email' => $u->email])->post('/recuperar-contrasena/verificar', ['codigo' => '123456'])
+            ->assertRedirect(route('password.nueva'));
+    }
+
+    public function test_sin_sesion_no_se_entra_a_ningun_panel(): void
+    {
+        foreach (['/panel', '/admin/panel', '/director/panel', '/admin/alumnos', '/director/usuarios'] as $url) {
+            $this->get($url)->assertRedirect(route('login'));
+        }
+    }
+
+    public function test_alumno_no_entra_a_paneles_del_personal(): void
+    {
+        $alumno = $this->usuarioConRol('Alumno');
+        $this->actingAs($alumno)->get('/admin/alumnos')->assertRedirect($alumno->rutaInicio());
+        $this->actingAs($alumno)->post('/director/usuarios/nuevo', [])->assertForbidden();
+    }
+
     public function test_alumno_no_cambia_dni_ni_email_sin_clave(): void
     {
         $u = $this->usuarioConRol('Alumno');

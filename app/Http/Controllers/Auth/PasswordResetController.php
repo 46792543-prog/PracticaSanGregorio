@@ -7,6 +7,7 @@ use App\Mail\CodigoRecuperacionMail;
 use App\Models\ConfiguracionInstitucion;
 use App\Models\Usuario;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -82,7 +83,9 @@ class PasswordResetController extends Controller
 
         $registro = DB::table('password_resets')->where('email', $email)->first();
 
-        $vencido = ! $registro || now()->diffInMinutes($registro->created_at) > self::CODIGO_VIGENCIA_MINUTOS;
+        // Se compara contra la hora de vencimiento (no con diffInMinutes: desde
+        // Carbon 3 esa resta tiene signo y daría negativa, y el código no vencería nunca).
+        $vencido = ! $registro || Carbon::parse($registro->created_at)->addMinutes(self::CODIGO_VIGENCIA_MINUTOS)->isPast();
 
         // Tope de intentos por cuenta (no solo por IP): con 6 dígitos, alguien
         // que cambie de IP podría ir probando códigos. Al quinto error el
