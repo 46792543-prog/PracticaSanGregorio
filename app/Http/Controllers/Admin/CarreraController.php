@@ -194,6 +194,8 @@ class CarreraController extends Controller
 
     public function updateMateria(Request $request, Carrera $carrera, Materia $materia): RedirectResponse
     {
+        abort_unless($materia->id_carrera === $carrera->id_carrera, 404);
+
         $this->asegurarCatalogosPlan();
 
         $data = $request->validate([
@@ -253,6 +255,8 @@ class CarreraController extends Controller
 
     public function bajaMateria(Carrera $carrera, Materia $materia): RedirectResponse
     {
+        abort_unless($materia->id_carrera === $carrera->id_carrera, 404);
+
         $this->exigirPlanEditable($materia->plan);
         $materia->update(['activa' => false]);
 
@@ -261,6 +265,8 @@ class CarreraController extends Controller
 
     public function reactivarMateria(Carrera $carrera, Materia $materia): RedirectResponse
     {
+        abort_unless($materia->id_carrera === $carrera->id_carrera, 404);
+
         $this->exigirPlanEditable($materia->plan);
         $materia->update(['activa' => true]);
 

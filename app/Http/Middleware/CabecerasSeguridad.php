@@ -28,6 +28,12 @@ class CabecerasSeguridad
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        // Política de contenido mínima, que no rompe los scripts propios: sin
+        // <base> ajeno (desviaría enlaces y formularios), sin plugins (<object>),
+        // los formularios solo se envían a este mismo sitio y nadie lo embebe.
+        $response->headers->set('Content-Security-Policy',
+            "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self'");
+
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
         }

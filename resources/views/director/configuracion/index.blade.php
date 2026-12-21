@@ -274,8 +274,8 @@
         </div>
     </div>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+    <link rel="stylesheet" href="{{ asset('vendor/cropperjs/cropper.min.css') }}">
+    <script src="{{ asset('vendor/cropperjs/cropper.min.js') }}"></script>
     <script>
         (function () {
             const logoInput = document.getElementById('logo-input');

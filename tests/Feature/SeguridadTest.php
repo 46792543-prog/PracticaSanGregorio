@@ -29,6 +29,7 @@ class SeguridadTest extends TestCase
         $r = $this->get('/login');
         $r->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $r->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString("form-action 'self'", $r->headers->get('Content-Security-Policy'));
     }
 
     public function test_personal_con_clave_inicial_debe_cambiarla(): void
@@ -198,5 +199,15 @@ class SeguridadTest extends TestCase
         $this->post('/login', ['email' => $usuario->email, 'password' => 'ClavePrueba123', 'remember' => '1'])
             ->assertRedirect();
         $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_materia_de_otra_carrera_no_se_toca_por_url(): void
+    {
+        $materia = \App\Models\Materia::firstOrFail();
+        $otra = \App\Models\Carrera::where('id_carrera', '!=', $materia->id_carrera)->first()
+            ?? \App\Models\Carrera::create(['nombre_carrera' => 'Carrera de prueba']);
+
+        $this->actingAs($this->usuarioConRol('Secretario'))
+            ->put("/admin/carreras/{$otra->id_carrera}/materias/{$materia->id_materia}/baja")->assertNotFound();
     }
 }
