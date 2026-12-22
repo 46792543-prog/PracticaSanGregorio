@@ -53,6 +53,12 @@ class FichaInscripcionController extends Controller
                 'si_no' => 'in:Sí,No',
                 default => 'string',
             };
+
+            // Tope de largo en los campos de texto, para que nadie llene la
+            // base con textos enormes (en los numéricos "max" sería otra cosa).
+            if (! in_array($campo->tipo, ['numero', 'fecha', 'seleccion', 'si_no'], true)) {
+                $reglas[$nombre][] = 'max:1000';
+            }
         }
 
         $data = $request->validate($reglas);

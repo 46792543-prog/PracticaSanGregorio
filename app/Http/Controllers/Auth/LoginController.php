@@ -23,7 +23,9 @@ class LoginController extends Controller
             'password' => ['required', 'string', 'max:100'],
         ]);
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        // Sin "recordarme": la tabla usuario no tiene remember_token y la sesión
+        // se cierra al cerrar el navegador.
+        if (! Auth::attempt($credentials)) {
             return back()->withErrors(['email' => 'Las credenciales no coinciden con ningún registro.'])->onlyInput('email');
         }
 

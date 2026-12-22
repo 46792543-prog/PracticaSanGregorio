@@ -166,7 +166,7 @@
                 {{-- Vista previa: cómo lo va a ver el alumno --}}
                 <div id="correo-previa-caja" class="hidden">
                     <p class="sg-label">Vista previa</p>
-                    <iframe id="correo-previa" class="w-full h-80 rounded-2xl border border-slate-200 bg-slate-50"></iframe>
+                    <iframe id="correo-previa" sandbox="" class="w-full h-80 rounded-2xl border border-slate-200 bg-slate-50"></iframe>
                 </div>
             </div>
 

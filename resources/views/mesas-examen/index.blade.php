@@ -74,7 +74,7 @@
                         @endif
                     @else
                         <button type="button"
-                                onclick="abrirModalInscripcion('{{ $mesa->materia->nombre }}', '{{ \App\Support\FechaEsp::corta($mesa->fecha_examen) }}', '{{ $mesa->turnoExamen->nombre_turno }}', '{{ $mesa->llamadoExamen->nombre_llamado }}', '{{ route('mesas-examen.inscribir', $mesa) }}')"
+                                onclick="abrirModalInscripcion({{ \Illuminate\Support\Js::from($mesa->materia->nombre) }}, {{ \Illuminate\Support\Js::from(\App\Support\FechaEsp::corta($mesa->fecha_examen)) }}, {{ \Illuminate\Support\Js::from($mesa->turnoExamen->nombre_turno) }}, {{ \Illuminate\Support\Js::from($mesa->llamadoExamen->nombre_llamado) }}, {{ \Illuminate\Support\Js::from(route('mesas-examen.inscribir', $mesa)) }})"
                                 class="w-full rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold py-2 transition">
                             Inscribirme
                         </button>

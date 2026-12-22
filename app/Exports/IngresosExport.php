@@ -7,8 +7,9 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 
-class IngresosExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
+class IngresosExport extends TextoSinFormulas implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize, WithCustomValueBinder
 {
     public function __construct(private Collection $movimientos)
     {

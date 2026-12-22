@@ -28,6 +28,18 @@ class RouteServiceProvider extends ServiceProvider
     {
         $this->configureRateLimiting();
 
+        // Todas las rutas con {persona} son de alumnos (ficha, datos, baja,
+        // documentación, correos). Solo se resuelven si la persona es alumno:
+        // si no, un secretario podía, por ejemplo, cambiarle el email al
+        // Director desde "Alumnos" y quedarse con su cuenta.
+        Route::bind('persona', function (string $valor) {
+            return \App\Models\Persona::whereKey($valor)
+                ->where(fn ($q) => $q
+                    ->whereHas('usuario.rol', fn ($r) => $r->where('nombre_rol', 'Alumno'))
+                    ->orWhereHas('inscripcionesCarrera'))
+                ->firstOrFail();
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

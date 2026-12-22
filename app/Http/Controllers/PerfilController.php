@@ -45,11 +45,11 @@ class PerfilController extends Controller
         $usuario = Auth::user();
         $alumno = $usuario->persona;
 
+        // Nombre, apellido y DNI no se aceptan desde acá aunque vengan en el
+        // pedido: son los datos oficiales de actas y analíticos, y los
+        // corrige secretaría (AlumnoController::actualizarDatos).
         $datos = $request->validate([
-            'nombre' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            'apellido' => ['required', 'string', 'max:50', 'regex:/^[\pL\s\'-]+$/u'],
-            'dni' => ['required', 'digits:8', Rule::unique('persona', 'dni')->ignore($alumno->id_persona, 'id_persona')],
-            'fecha_nacimiento' => ['nullable', 'date'],
+            'fecha_nacimiento' => ['nullable', 'date', 'before:today'],
             'telefono' => ['nullable', 'string', 'max:15', 'regex:/^[0-9+\-\s()]+$/'],
             'direccion' => ['nullable', 'string', 'max:35', 'regex:/^[\pL0-9\s]+$/u'],
             'email' => ['required', new EmailValido, 'max:25', Rule::unique('usuario', 'email')->ignore($usuario->id_usuario, 'id_usuario')],
@@ -57,6 +57,19 @@ class PerfilController extends Controller
 
         $email = $datos['email'];
         unset($datos['email']);
+
+        // Cambiar el email permite después recuperar la cuenta con él: se pide
+        // la contraseña para que alguien con la sesión abierta (ej. una PC
+        // compartida) no pueda quedarse con la cuenta.
+        if (mb_strtolower($email) !== mb_strtolower($usuario->email)) {
+            $request->validate(
+                ['password_actual' => ['required', 'string', 'current_password']],
+                [
+                    'password_actual.required' => 'Para cambiar el email ingresá tu contraseña actual.',
+                    'password_actual.current_password' => 'La contraseña actual no es correcta.',
+                ]
+            );
+        }
 
         $alumno->update($datos);
         $usuario->update(['email' => $email]);

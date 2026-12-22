@@ -42,16 +42,16 @@
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div>
                         <label class="sg-label" for="nombre">Nombre</label>
-                        <input type="text" id="nombre" data-solo="letras" data-max-len="50" maxlength="50" name="nombre" value="{{ old('nombre', $alumno->nombre) }}" required class="sg-input w-full">
+                        <input type="text" id="nombre" value="{{ $alumno->nombre }}" readonly class="sg-input w-full bg-slate-100 text-slate-500 cursor-not-allowed">
                     </div>
                     <div>
                         <label class="sg-label" for="apellido">Apellido</label>
-                        <input type="text" id="apellido" data-solo="letras" data-max-len="50" maxlength="50" name="apellido" value="{{ old('apellido', $alumno->apellido) }}" required class="sg-input w-full">
+                        <input type="text" id="apellido" value="{{ $alumno->apellido }}" readonly class="sg-input w-full bg-slate-100 text-slate-500 cursor-not-allowed">
                     </div>
                     <div>
                         <label class="sg-label" for="dni">DNI</label>
-                        <input type="text" id="dni" inputmode="numeric" data-solo="numeros" data-max-len="8" maxlength="8" name="dni" value="{{ old('dni', $alumno->dni) }}" required class="sg-input w-full">
-                        @error('dni')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                        <input type="text" id="dni" value="{{ $alumno->dni }}" readonly class="sg-input w-full bg-slate-100 text-slate-500 cursor-not-allowed">
+                        <p class="text-xs text-slate-400 mt-1">Nombre, apellido y DNI los corrige secretaría.</p>
                     </div>
                     <div>
                         <label class="sg-label" for="fecha_nacimiento">Fecha de nacimiento</label>
@@ -69,6 +69,11 @@
                         <label class="sg-label" for="email">Email de contacto</label>
                         <input type="email" data-validar-email id="email" maxlength="25" name="email" value="{{ old('email', $alumno->usuario->email) }}" required class="sg-input w-full">
                         @error('email')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="sg-label" for="password_actual">Tu contraseña actual <span class="normal-case font-normal text-slate-400">(solo si cambiás el email)</span></label>
+                        <input type="password" id="password_actual" name="password_actual" autocomplete="current-password" class="sg-input w-full">
+                        @error('password_actual')<p class="text-xs text-red-500 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>
 
