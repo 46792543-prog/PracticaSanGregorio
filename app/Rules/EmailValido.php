@@ -3,7 +3,7 @@
 namespace App\Rules;
 
 use Closure;
-use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Rule;
 
 /**
  * Email real y bien escrito (usuarios, alumnos y docentes). Explica por qué no sirve:
@@ -15,7 +15,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
  * Las mismas reglas (menos la del DNS) se revisan en pantalla mientras se escribe
  * (data-validar-email, ver partials/validacion-inputs).
  */
-class EmailValido implements ValidationRule
+class EmailValido implements Rule
 {
     // Dominios conocidos: no hace falta consultar el DNS (más rápido y funciona sin internet).
     private const CONOCIDOS = ['gmail.com', 'hotmail.com', 'hotmail.com.ar', 'outlook.com', 'outlook.com.ar', 'yahoo.com', 'yahoo.com.ar', 'live.com', 'live.com.ar', 'icloud.com'];
