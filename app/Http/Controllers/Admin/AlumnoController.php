@@ -158,7 +158,12 @@ class AlumnoController extends Controller
         $inscripcionOriginal = $persona->inscripcionesCarrera->sortBy('id_inscripcion_carrera')->first();
         $anioIngreso = $persona->anioIngresoCarrera();
 
+        // Solo el resultado "aprobado" cuenta como libro/folio del historial:
+        // un libre que desaprueba el final sigue "Libre" en historial_alumno
+        // a propósito (ver ActaController::sincronizarHistorial), así que su
+        // acta desaprobada no tiene que aparecer como si fuera el cierre de la materia.
         $actasPorMateria = DetalleActa::where('id_persona_alumno', $persona->id_persona)
+            ->where('resultado', 'aprobado')
             ->whereHas('acta', fn ($q) => $q->where('estado', 'generada'))
             ->with('acta.mesaExamen')
             ->get()
@@ -214,6 +219,7 @@ class AlumnoController extends Controller
             ->sortBy([['materia.anioCursada.id_anio_cursada', 'asc'], ['materia.nombre', 'asc']]);
 
         $actasPorMateria = DetalleActa::where('id_persona_alumno', $persona->id_persona)
+            ->where('resultado', 'aprobado')
             ->whereHas('acta', fn ($q) => $q->where('estado', 'generada'))
             ->with('acta.mesaExamen')
             ->get()
@@ -708,12 +714,6 @@ class AlumnoController extends Controller
 
         abort_unless($progreso, 404, 'Este alumno no tiene una inscripción activa, o ya está en el último año del plan.');
 
-        if (! $progreso['puede']) {
-            return back()->withErrors([
-                'promocion' => "No se puede promover: tiene {$progreso['aprobadas']} de {$progreso['total']} materias de su año aprobadas (hace falta la mayoría).",
-            ]);
-        }
-
         $progreso['inscripcion']->update(['id_anio_cursada' => $progreso['proximoAnio']->id_anio_cursada]);
 
         return back()->with('status', "Se promovió a {$persona->nombre} {$persona->apellido} a {$progreso['proximoAnio']->nombre_anio}.");
@@ -861,9 +861,9 @@ class AlumnoController extends Controller
 
     /**
      * Cuántas materias de SU año (de su carrera) tiene aprobadas un alumno,
-     * y si eso le alcanza (mayoría) para promoverlo al año siguiente del plan.
-     * Null = no tiene inscripción activa, o ya está en el último año (no hay
-     * a dónde promoverlo).
+     * solo informativo: la promoción no exige un mínimo, queda a criterio de
+     * secretaría. Null = no tiene inscripción activa, o ya está en el último
+     * año (no hay a dónde promoverlo).
      */
     private function progresoPromocion(Persona $persona, ?int $idCarrera = null): ?array
     {
@@ -902,7 +902,7 @@ class AlumnoController extends Controller
             'proximoAnio' => $proximoAnio,
             'total' => $total,
             'aprobadas' => $aprobadas,
-            'puede' => $total > 0 && $aprobadas > ($total / 2),
+            'puede' => true,
         ];
     }
 
