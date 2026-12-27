@@ -138,7 +138,7 @@
                                     </div>
                                 </td>
                                 <td class="border border-slate-300 p-1">
-                                    <input type="text" inputmode="numeric" data-nota name="notas[{{ $inscripcion->id_persona_alumno }}][nota_escrito]" value="{{ $detalle->nota_escrito ?? '' }}" class="w-full text-center rounded-md py-1 hover:bg-blue-50 focus:bg-blue-50 !shadow-none focus:outline-none">
+                                    <input type="text" data-nota-escrito name="notas[{{ $inscripcion->id_persona_alumno }}][nota_escrito]" value="{{ $detalle->nota_escrito ?? '' }}" placeholder="o &quot;A&quot;" title="Nota de 0 a 10, o &quot;A&quot; si estuvo ausente a la parte escrita" class="w-full text-center rounded-md py-1 hover:bg-blue-50 focus:bg-blue-50 !shadow-none focus:outline-none">
                                 </td>
                                 <td class="border border-slate-300 p-1">
                                     <input type="text" inputmode="numeric" data-nota name="notas[{{ $inscripcion->id_persona_alumno }}][nota_oral]" value="{{ $detalle->nota_oral ?? '' }}" class="w-full text-center rounded-md py-1 hover:bg-blue-50 focus:bg-blue-50 !shadow-none focus:outline-none">
