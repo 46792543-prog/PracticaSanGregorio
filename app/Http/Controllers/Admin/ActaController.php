@@ -197,7 +197,16 @@ class ActaController extends Controller
             'folio' => ['nullable', 'string', 'max:20'],
             'observaciones' => ['nullable', 'string'],
             'notas' => ['array'],
-            'notas.*.nota_escrito' => ['nullable', 'numeric', 'min:0', 'max:10'],
+            'notas.*.nota_escrito' => ['nullable', function ($attribute, $value, $fail) {
+                // "A" = ausente a la parte escrita (rindió la oral igual). Además del número 0-10 de siempre.
+                if ($value === null || $value === '' || strtoupper($value) === 'A') {
+                    return;
+                }
+
+                if (! is_numeric($value) || $value < 0 || $value > 10) {
+                    $fail('El escrito tiene que ser un número de 0 a 10, o "A" si estuvo ausente.');
+                }
+            }],
             'notas.*.nota_oral' => ['nullable', 'numeric', 'min:0', 'max:10'],
             'notas.*.nota_final' => ['nullable', 'numeric', 'min:0', 'max:10'],
             'notas.*.resultado' => ['nullable', 'in:aprobado,desaprobado,ausente'],
@@ -225,10 +234,15 @@ class ActaController extends Controller
                 continue;
             }
 
+            $notaEscrito = $nota['nota_escrito'] ?? null;
+            if ($notaEscrito !== null && strtoupper($notaEscrito) === 'A') {
+                $notaEscrito = 'A';
+            }
+
             DetalleActa::updateOrCreate(
                 ['id_acta' => $acta->id_acta, 'id_persona_alumno' => $idPersonaAlumno],
                 [
-                    'nota_escrito' => $nota['nota_escrito'] ?? null,
+                    'nota_escrito' => $notaEscrito,
                     'nota_oral' => $nota['nota_oral'] ?? null,
                     'nota_final' => $nota['nota_final'] ?? 0,
                     'resultado' => $nota['resultado'] ?? '',
