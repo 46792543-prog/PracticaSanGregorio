@@ -77,8 +77,10 @@
                 <th>Año</th>
                 <th>Condición</th>
                 <th>Nota</th>
+                <th>En letras</th>
                 <th>Fecha</th>
-                <th>Libro / Folio</th>
+                <th>Libro</th>
+                <th>Folio</th>
             </tr>
         </thead>
         <tbody>
@@ -93,11 +95,13 @@
                     <td>{{ $h->materia->anioCursada->nombre_anio ?? '—' }}</td>
                     <td>{{ $h->regularidad_vencida ? 'Venció' : \App\Models\CondicionAlumno::etiqueta($condicionNombre) }}</td>
                     <td>{{ $h->nota_cursada ?? '—' }}</td>
+                    <td>{{ $h->nota_cursada !== null ? \App\Support\NumeroEsp::letras($h->nota_cursada) : '—' }}</td>
                     <td>{{ $aprobada && $h->fecha_ultima_modificacion ? \App\Support\FechaEsp::corta($h->fecha_ultima_modificacion) : '—' }}</td>
-                    <td>{{ $acta ? "{$acta->acta->libro}/{$acta->acta->folio}" : '—' }}</td>
+                    <td>{{ $acta?->acta->libro ?? '—' }}</td>
+                    <td>{{ $acta?->acta->folio ?? '—' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">Sin historial académico cargado.</td></tr>
+                <tr><td colspan="8">Sin historial académico cargado.</td></tr>
             @endforelse
         </tbody>
     </table>
