@@ -292,7 +292,7 @@
                         @endif
                     </div>
 
-                    <div class="grid sm:grid-cols-2 gap-3">
+                    <div class="grid sm:grid-cols-3 gap-3">
                         <div>
                             <label class="sg-label">Año lectivo</label>
                             <select form="{{ $formId }}" name="id_anio_lectivo" @disabled(! $esDireccion) class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
@@ -306,6 +306,11 @@
                             <select form="{{ $formId }}" name="id_condicion" data-selector-condicion @disabled(! $esDireccion) class="sg-input w-full disabled:bg-slate-50 disabled:text-slate-400">
                                 @include('admin.alumnos.partials.opciones-condicion', ['seleccionada' => $item->id_condicion])
                             </select>
+                        </div>
+                        <div>
+                            <label class="sg-label">Fecha</label>
+                            <input form="{{ $formId }}" type="date" name="fecha_ultima_modificacion" value="{{ $item->fecha_ultima_modificacion->format('Y-m-d') }}" required @disabled(! $esDireccion)
+                                   class="sg-input w-full disabled:bg-slate-50 disabled:text-slate-400">
                         </div>
                     </div>
 
@@ -360,7 +365,6 @@
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="busqueda_actual" value="{{ $busqueda }}">
-                    <input type="hidden" name="fecha_ultima_modificacion" value="{{ $item->fecha_ultima_modificacion->format('Y-m-d') }}">
                 </form>
                 <form id="form-eliminar-{{ $item->id_historial }}" method="POST" action="{{ route('admin.alumnos.historial-previo.destroy', $item) }}?busqueda={{ urlencode($busqueda) }}" class="hidden">
                     @csrf
