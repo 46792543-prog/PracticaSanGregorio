@@ -56,9 +56,9 @@
                     <form method="POST" action="{{ route('admin.alumnos.promover', $alumno) }}"
                           data-confirm="¿Promover a {{ $alumno->nombre }} {{ $alumno->apellido }} a {{ $progresoPromocion['proximoAnio']->nombre_anio }}?">
                         @csrf @method('PUT') <input type="hidden" name="id_carrera" value="{{ $idCarrera }}">
-                        <button type="submit" @disabled(! $progresoPromocion['puede'])
-                                title="{{ $progresoPromocion['aprobadas'] }} de {{ $progresoPromocion['total'] }} materias de su año aprobadas{{ $progresoPromocion['puede'] ? '' : ' — hace falta la mayoría para promover' }}"
-                                @class(['sg-btn sg-btn--chico', 'sg-btn--verde' => $progresoPromocion['puede'], 'sg-btn--borde opacity-50 cursor-not-allowed' => ! $progresoPromocion['puede']])>
+                        <button type="submit"
+                                title="{{ $progresoPromocion['aprobadas'] }} de {{ $progresoPromocion['total'] }} materias de su año aprobadas"
+                                class="sg-btn sg-btn--verde sg-btn--chico">
                             <x-sg.icono nombre="trending-up" />
                             Promover a {{ $progresoPromocion['proximoAnio']->nombre_anio }}
                             <span class="text-xs opacity-80">({{ $progresoPromocion['aprobadas'] }}/{{ $progresoPromocion['total'] }})</span>
@@ -573,8 +573,10 @@
                             <th>Año</th>
                             <th>Condición</th>
                             <th class="sg-num">Nota</th>
+                            <th>En letras</th>
                             <th>Fecha</th>
-                            <th>Libro / Folio</th>
+                            <th>Libro</th>
+                            <th>Folio</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -623,8 +625,10 @@
                                     @endif
                                 </td>
                                 <td class="sg-num font-semibold text-slate-700">{{ $historial->nota_cursada ?? '—' }}</td>
+                                <td class="text-slate-500">{{ $historial->nota_cursada !== null ? \App\Support\NumeroEsp::letras($historial->nota_cursada) : '—' }}</td>
                                 <td class="text-slate-500">{{ $aprobada && $historial->fecha_ultima_modificacion ? \App\Support\FechaEsp::corta($historial->fecha_ultima_modificacion) : '—' }}</td>
-                                <td class="text-slate-500">{{ $acta ? "{$acta->acta->libro}/{$acta->acta->folio}" : '—' }}</td>
+                                <td class="text-slate-500">{{ $acta?->acta->libro ?? '—' }}</td>
+                                <td class="text-slate-500">{{ $acta?->acta->folio ?? '—' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
