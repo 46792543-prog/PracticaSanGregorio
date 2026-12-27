@@ -20,7 +20,8 @@ class DetalleActa extends Model
     ];
 
     protected $casts = [
-        'nota_escrito' => 'decimal:2',
+        // nota_escrito no tiene cast numérico: puede ser "A" (ausente a la
+        // parte escrita, pero rindió la oral) además de un número 0-10.
         'nota_oral' => 'decimal:2',
         'nota_final' => 'decimal:2',
     ];
