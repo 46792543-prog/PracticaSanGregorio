@@ -101,7 +101,7 @@
                     <th class="border border-slate-300 px-2 py-1">N°</th>
                     <th class="border border-slate-300 px-2 py-1">Documento</th>
                     <th class="border border-slate-300 px-3 py-1 text-left">Apellido y Nombre</th>
-                    <th class="border border-slate-300 px-2 py-1" colspan="3">Calificación</th>
+                    <th class="border border-slate-300 px-2 py-1" colspan="5">Calificación</th>
                 </tr>
                 <tr class="bg-blue-50 text-[#0B3D91]">
                     <th class="border border-slate-300"></th>
@@ -109,6 +109,8 @@
                     <th class="border border-slate-300"></th>
                     <th class="border border-slate-300 px-2 py-1">Escrito</th>
                     <th class="border border-slate-300 px-2 py-1">Oral</th>
+                    <th class="border border-slate-300 px-2 py-1">Nota</th>
+                    <th class="border border-slate-300 px-2 py-1">En letras</th>
                     <th class="border border-slate-300 px-2 py-1">Resultado</th>
                 </tr>
             </thead>
@@ -121,16 +123,12 @@
                         <td class="border border-slate-300 px-3">{{ mb_strtoupper($inscripcion->personaAlumno->apellido) }}, {{ mb_strtoupper($inscripcion->personaAlumno->nombre) }}</td>
                         <td class="border border-slate-300 text-center py-1.5">{{ $detalle->nota_escrito ?? '—' }}</td>
                         <td class="border border-slate-300 text-center py-1.5">{{ $detalle->nota_oral ?? '—' }}</td>
-                        <td class="border border-slate-300 text-center py-1 font-semibold">
-                            @if ($detalle?->nota_final)
-                                {{ $detalle->nota_final }} · {{ ucfirst($detalle->resultado ?: '—') }}
-                            @else
-                                —
-                            @endif
-                        </td>
+                        <td class="border border-slate-300 text-center py-1.5 font-semibold">{{ $detalle->nota_final ?? '—' }}</td>
+                        <td class="border border-slate-300 text-center py-1.5">{{ $detalle?->nota_final ? \App\Support\NumeroEsp::letras($detalle->nota_final) : '—' }}</td>
+                        <td class="border border-slate-300 text-center py-1 font-semibold">{{ $detalle?->nota_final ? ucfirst($detalle->resultado ?: '—') : '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="border border-slate-300 text-center py-4 text-slate-400">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
+                    <tr><td colspan="8" class="border border-slate-300 text-center py-4 text-slate-400">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
                 @endforelse
             </tbody>
         </table>
