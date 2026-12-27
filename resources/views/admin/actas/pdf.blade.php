@@ -77,6 +77,8 @@
                 <th>Apellido y Nombre</th>
                 <th>Escrito</th>
                 <th>Oral</th>
+                <th>Nota</th>
+                <th>En letras</th>
                 <th>Resultado</th>
             </tr>
         </thead>
@@ -89,16 +91,12 @@
                     <td class="nombre">{{ mb_strtoupper($inscripcion->personaAlumno->apellido) }}, {{ mb_strtoupper($inscripcion->personaAlumno->nombre) }}</td>
                     <td>{{ $detalle->nota_escrito ?? '—' }}</td>
                     <td>{{ $detalle->nota_oral ?? '—' }}</td>
-                    <td>
-                        @if ($detalle?->nota_final)
-                            {{ $detalle->nota_final }} · {{ ucfirst($detalle->resultado ?: '—') }}
-                        @else
-                            —
-                        @endif
-                    </td>
+                    <td>{{ $detalle->nota_final ?? '—' }}</td>
+                    <td>{{ $detalle?->nota_final ? \App\Support\NumeroEsp::letras($detalle->nota_final) : '—' }}</td>
+                    <td>{{ $detalle?->nota_final ? ucfirst($detalle->resultado ?: '—') : '—' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
+                <tr><td colspan="8">No hay alumnos {{ $condicion === 'libre' ? 'libres' : 'regulares' }} inscriptos en esta mesa.</td></tr>
             @endforelse
         </tbody>
     </table>
