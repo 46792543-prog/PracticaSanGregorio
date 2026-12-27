@@ -68,6 +68,12 @@
             el.value = el.value.replace(/[^0-9]/g, '').slice(0, 2);
         }
 
+        // Nota de escrito: número de 0 a 10 como cualquier nota, pero además
+        // admite "A" (ausente a la parte escrita, rindió la oral igual).
+        if ('notaEscrito' in el.dataset) {
+            el.value = /^[aA]$/.test(el.value) ? el.value.toUpperCase() : el.value.replace(/[^0-9]/g, '').slice(0, 2);
+        }
+
         // Buscadores mixtos (nombre, apellido o DNI en el mismo campo): si lo que
         // hay escrito es solo números lo tratamos como DNI (tope 8), si tiene
         // alguna letra lo tratamos como nombre/apellido (tope 50).
@@ -90,7 +96,11 @@
     // convertiría inmediatamente en "1" y nunca dejaría completar el segundo dígito.
     document.addEventListener('blur', function (evento) {
         var el = evento.target;
-        if (!('nota' in el.dataset) || el.value === '') return;
+        if ('notaEscrito' in el.dataset) {
+            if (el.value === '' || el.value.toUpperCase() === 'A') return;
+        } else if (!('nota' in el.dataset) || el.value === '') {
+            return;
+        }
 
         var n = parseInt(el.value, 10);
         if (isNaN(n) || n < 1) el.value = '1';
