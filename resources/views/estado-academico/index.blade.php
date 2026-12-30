@@ -13,6 +13,10 @@
             'pendiente' => 'bg-slate-100 text-slate-500',
             'no_disponible' => 'bg-red-100 text-red-600',
             'vencida' => 'bg-red-100 text-red-600',
+            'cursando' => 'bg-sky-100 text-sky-700',
+            'recursando' => 'bg-violet-100 text-violet-700',
+            'libre' => 'bg-red-100 text-red-600',
+            'final desaprobado' => 'bg-amber-100 text-amber-700',
         ];
         $etiquetas = [
             'promocionada' => 'Promocionada',
@@ -22,8 +26,29 @@
             'pendiente' => 'Pendiente',
             'no_disponible' => 'No disponible',
             'vencida' => 'Venció el plazo',
+            'cursando' => 'Cursando',
+            'recursando' => 'Recursando',
+            'libre' => 'Libre',
+            'final desaprobado' => 'Final desaprobado',
         ];
     @endphp
+
+    @if ($regularidades['vigentes'] || $regularidades['vencidas'] || $regularidades['recursando'])
+        <div class="grid grid-cols-3 gap-3 mb-6">
+            <a href="?condicion=regular" class="bg-white rounded-xl shadow-sm p-4 text-center hover:ring-2 hover:ring-amber-300">
+                <p class="text-2xl font-bold text-amber-600">{{ $regularidades['vigentes'] }}</p>
+                <p class="text-xs text-slate-500">Regularidades vigentes</p>
+            </a>
+            <a href="?condicion=vencida" class="bg-white rounded-xl shadow-sm p-4 text-center hover:ring-2 hover:ring-red-300">
+                <p class="text-2xl font-bold text-red-600">{{ $regularidades['vencidas'] }}</p>
+                <p class="text-xs text-slate-500">Regularidades vencidas</p>
+            </a>
+            <a href="?condicion=recursando" class="bg-white rounded-xl shadow-sm p-4 text-center hover:ring-2 hover:ring-violet-300">
+                <p class="text-2xl font-bold text-violet-600">{{ $regularidades['recursando'] }}</p>
+                <p class="text-xs text-slate-500">Materias que recursás</p>
+            </a>
+        </div>
+    @endif
 
     <div class="bg-white rounded-xl shadow-sm p-4 mb-6">
         @if ($inscripcionCarrera)

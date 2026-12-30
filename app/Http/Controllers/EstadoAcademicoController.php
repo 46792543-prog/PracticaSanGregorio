@@ -18,7 +18,7 @@ class EstadoAcademicoController extends Controller
 
         $materias = $inscripcionCarrera
             ? $inscripcionCarrera->materiasDelPlan()
-                ->with(['requisitos', 'nombreMateria', 'anioCursada', 'periodo', 'regimen', 'historial' => fn ($q) => $q->where('id_persona_alumno', $alumno->id_persona)])
+                ->with(['requisitos', 'nombreMateria', 'anioCursada', 'periodo', 'regimen', 'historial' => fn ($q) => $q->where('id_persona_alumno', $alumno->id_persona)->with('condicion', 'anioLectivo')])
                 ->when($busqueda, fn ($q) => $q->whereHas('nombreMateria', fn ($n) => $n->where('nombre', 'like', "%{$busqueda}%")))
                 ->orderBy('id_anio_cursada')
                 ->get()
@@ -26,7 +26,8 @@ class EstadoAcademicoController extends Controller
             : collect();
 
         $materias = $materias->map(function ($materia) use ($alumno) {
-            $historial = $materia->historial->first();
+            // La última cursada (año lectivo más reciente): si la recursa, se ve la recursada, no la vieja.
+            $historial = $materia->historial->sortBy(fn ($h) => [$h->anioLectivo?->anio ?? 0, $h->id_historial])->last();
             $condicion = strtolower($historial?->condicion?->nombre_condicion ?? 'pendiente');
             $estadoVisual = $condicion;
 
@@ -46,6 +47,12 @@ class EstadoAcademicoController extends Controller
             return $materia;
         });
 
+        $regularidades = [
+            'vigentes' => $materias->where('estado_visual', 'regular')->count(),
+            'vencidas' => $materias->where('estado_visual', 'vencida')->count(),
+            'recursando' => $materias->where('estado_visual', 'recursando')->count(),
+        ];
+
         if ($condicionFiltro) {
             $materias = $materias->where('estado_visual', $condicionFiltro);
         }
@@ -59,6 +66,7 @@ class EstadoAcademicoController extends Controller
             'nombresAnio' => $nombresAnio,
             'busqueda' => $busqueda,
             'condicionFiltro' => $condicionFiltro,
+            'regularidades' => $regularidades,
         ]);
     }
 }

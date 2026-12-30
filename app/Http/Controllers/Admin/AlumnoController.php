@@ -760,22 +760,39 @@ class AlumnoController extends Controller
         // secretaría necesita poder inscribir en casos excepcionales
         // (recursada, materias de otro año, etc.), por eso el bloqueo se
         // muestra solo como aviso, no impide tildar la materia.
+        $anioLectivoActivo = AnioLectivo::activo();
+        $historial = $persona->historialAlumno()->with('condicion', 'anioLectivo')->get();
+
         $materias = $inscripcion->materiasDelPlan()
             ->where('activa', true)
             ->with(['nombreMateria', 'anioCursada', 'periodo', 'requisitos'])
             ->get()
             ->sortBy(['id_anio_cursada', 'nombre'])
-            ->map(fn (Materia $materia) => [
-                'materia' => $materia,
-                'bloqueo' => $materia->bloqueoParaCursar($persona),
-                'aviso' => $materia->avisoParaCursar($persona),
-                'yaCursando' => $persona->historialAlumno->firstWhere('id_materia', $materia->id_materia),
-            ]);
+            ->map(function (Materia $materia) use ($persona, $historial, $anioLectivoActivo) {
+                // La última cursada de la materia (la del año más reciente).
+                $ultima = $historial->where('id_materia', $materia->id_materia)
+                    ->sortBy(fn ($h) => [$h->anioLectivo?->anio ?? 0, $h->id_historial])->last();
+
+                // Ya la cursó: se puede anotar para RECURSARLA si quedó Libre,
+                // con final desaprobado o con la regularidad vencida.
+                $motivoNoRecursa = $ultima && $anioLectivoActivo
+                    ? $materia->motivoNoPuedeRecursar($persona, $anioLectivoActivo->id_anio_lectivo)
+                    : null;
+
+                return [
+                    'materia' => $materia,
+                    'bloqueo' => $materia->bloqueoParaCursar($persona),
+                    'aviso' => $materia->avisoParaCursar($persona),
+                    'yaCursando' => $ultima,
+                    'puedeRecursar' => $ultima && $anioLectivoActivo && $motivoNoRecursa === null,
+                ];
+            });
 
         return view('admin.alumnos.materias', [
             'alumno' => $persona,
             'inscripcion' => $inscripcion,
             'materias' => $materias,
+            'anioLectivoActivo' => $anioLectivoActivo,
         ]);
     }
 
@@ -786,9 +803,17 @@ class AlumnoController extends Controller
         abort_unless($inscripcion, 404);
 
         $data = $request->validate([
-            'materias' => ['required', 'array', 'min:1'],
+            'materias' => ['required_without:recursar', 'array'],
             'materias.*' => ['integer', Rule::exists('materia', 'id_materia')->where('id_plan_estudio', $inscripcion->id_plan_estudio)],
+            // Materias que ya cursó y vuelve a cursar (varias a la vez).
+            'recursar' => ['required_without:materias', 'array'],
+            'recursar.*' => ['integer', Rule::exists('materia', 'id_materia')->where('id_plan_estudio', $inscripcion->id_plan_estudio)],
+        ], [
+            'materias.required_without' => 'Tildá al menos una materia para cursar o para recursar.',
+            'recursar.required_without' => 'Tildá al menos una materia para cursar o para recursar.',
         ]);
+        $data['materias'] ??= [];
+        $data['recursar'] = array_values(array_diff($data['recursar'] ?? [], $data['materias']));
 
         $anioLectivoActivo = AnioLectivo::activo();
         abort_unless($anioLectivoActivo, 500, 'No hay un año lectivo activo configurado.');
@@ -802,7 +827,18 @@ class AlumnoController extends Controller
         // en casos excepcionales (recursada, materias de otro año). Pero
         // para que no pase desapercibido, exigimos una confirmación
         // explícita antes de guardar si hay alguna materia bloqueada.
-        $materiasBloqueadas = Materia::whereIn('id_materia', $idsNuevas)
+        // Recursadas: cada una tiene que cumplir las reglas (la cursó antes y
+        // quedó Libre, con final desaprobado o con la regularidad vencida).
+        $materiasRecursar = Materia::with('nombreMateria')->whereIn('id_materia', $data['recursar'])->get();
+        $erroresRecursar = $materiasRecursar
+            ->map(fn (Materia $materia) => ($motivo = $materia->motivoNoPuedeRecursar($persona, $anioLectivoActivo->id_anio_lectivo)) ? "{$materia->nombre}: {$motivo}" : null)
+            ->filter();
+
+        if ($erroresRecursar->isNotEmpty()) {
+            return back()->withErrors(['recursar' => 'No se puede recursar: ' . $erroresRecursar->implode(' · ')])->withInput();
+        }
+
+        $materiasBloqueadas = Materia::whereIn('id_materia', array_merge($idsNuevas, $data['recursar']))
             ->with(['anioCursada', 'requisitos'])
             ->get()
             ->map(fn (Materia $materia) => ['materia' => $materia, 'bloqueo' => $materia->bloqueoParaCursar($persona)])
@@ -816,19 +852,39 @@ class AlumnoController extends Controller
             ])->withInput();
         }
 
+        $idCondicionRecursando = CondicionAlumno::where('nombre_condicion', CondicionAlumno::RECURSANDO)->value('id_condicion');
         $inscriptas = 0;
-        foreach ($idsNuevas as $idMateria) {
-            HistorialAlumno::create([
-                'id_persona_alumno' => $persona->id_persona,
-                'id_materia' => $idMateria,
-                'id_anio_lectivo' => $anioLectivoActivo->id_anio_lectivo,
-                'id_condicion' => $idCondicionCursando,
-                'fecha_ultima_modificacion' => now(),
-            ]);
-            $inscriptas++;
-        }
 
-        return back()->with('status', "Se inscribió al alumno a {$inscriptas} materia(s).");
+        DB::transaction(function () use ($persona, $idsNuevas, $materiasRecursar, $anioLectivoActivo, $idCondicionCursando, $idCondicionRecursando, &$inscriptas) {
+            foreach ($idsNuevas as $idMateria) {
+                HistorialAlumno::create([
+                    'id_persona_alumno' => $persona->id_persona,
+                    'id_materia' => $idMateria,
+                    'id_anio_lectivo' => $anioLectivoActivo->id_anio_lectivo,
+                    'id_condicion' => $idCondicionCursando,
+                    'fecha_ultima_modificacion' => now(),
+                ]);
+                $inscriptas++;
+            }
+
+            // Al guardarse, la inscripción a la carrera pasa sola a "Recursante".
+            foreach ($materiasRecursar as $materia) {
+                HistorialAlumno::create([
+                    'id_persona_alumno' => $persona->id_persona,
+                    'id_materia' => $materia->id_materia,
+                    'id_anio_lectivo' => $anioLectivoActivo->id_anio_lectivo,
+                    'id_condicion' => $idCondicionRecursando,
+                    'fecha_ultima_modificacion' => now(),
+                ]);
+            }
+        });
+
+        $partes = array_filter([
+            $inscriptas ? "{$inscriptas} materia(s) para cursar" : null,
+            $materiasRecursar->isNotEmpty() ? $materiasRecursar->count() . ' para recursar (' . $materiasRecursar->pluck('nombre')->implode(', ') . ')' : null,
+        ]);
+
+        return back()->with('status', 'Se inscribió al alumno a ' . ($partes ? implode(' y ', $partes) : 'ninguna materia nueva') . '.');
     }
 
     public function actualizarCondicionHistorial(Request $request, Persona $persona, HistorialAlumno $historial): RedirectResponse

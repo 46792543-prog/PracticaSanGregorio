@@ -12,23 +12,10 @@
         $meses = [1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'];
     @endphp
 
-    @if ($corteActivo)
-        <div @class([
-                'sg-aviso mb-6 sg-revelar',
-                'sg-aviso--error' => $corteActivo->anio != now()->year,
-                'sg-aviso--alerta' => $corteActivo->anio == now()->year,
-            ])>
-            <x-sg.icono nombre="alert" class="h-5 w-5 shrink-0" />
-            <span>
-                Esta mesa se va a crear en el <strong>año lectivo {{ $corteActivo->anio }}</strong>{{ $corteActivo->estadoAnio?->nombre_estado !== 'Activo' ? ' (Cerrado)' : '' }}.
-                @if ($corteActivo->anio != now()->year)
-                    Estás en {{ now()->year }} pero el año lectivo activo es {{ $corteActivo->anio }}: si no es el año que querés cargar, cambialo arriba con el selector de año lectivo antes de guardar.
-                @else
-                    Verificá que sea el año correcto antes de guardar.
-                @endif
-            </span>
-        </div>
-    @endif
+    <div class="sg-aviso sg-aviso--info mb-6 sg-revelar">
+        <x-sg.icono nombre="info" class="h-5 w-5 shrink-0" />
+        <span>Elegí abajo en qué <strong>ciclo lectivo</strong> va la mesa: puede ser el actual o uno futuro. Verificá que sea el correcto antes de guardar.</span>
+    </div>
 
     <div class="grid gap-6 xl:grid-cols-3 items-start">
     <div class="sg-card sg-revelar xl:col-span-2">
@@ -42,6 +29,24 @@
 
         <form method="POST" action="{{ route('admin.mesas.store') }}" class="space-y-5" id="form-mesa">
             @csrf
+            <div class="flex items-center gap-3 pt-2">
+                <span class="sg-chip sg-chip--chico sg-chip--violeta"><x-sg.icono nombre="calendar" /></span>
+                <p class="font-display font-bold text-sm text-slate-800">Ciclo lectivo</p>
+                <span class="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent"></span>
+            </div>
+            <div>
+                <label class="sg-label">CICLO LECTIVO DE LA MESA *</label>
+                <select name="id_anio_lectivo" required class="sg-input w-full">
+                    @foreach ($aniosLectivos as $anioOpcion)
+                        <option value="{{ $anioOpcion->id_anio_lectivo }}" @selected(old('id_anio_lectivo', $anioSugerido?->id_anio_lectivo) == $anioOpcion->id_anio_lectivo)>
+                            {{ $anioOpcion->anio }}{{ $anioOpcion->anio > now()->year ? ' (próximo ciclo)' : '' }}{{ $anioOpcion->estadoAnio?->nombre_estado === 'Cerrado' ? ' (cerrado)' : '' }}
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-slate-400 mt-1">Podés programar mesas de ciclos lectivos futuros. Si el año que necesitás no aparece, Dirección lo crea en Configuración → Años lectivos.</p>
+                @error('id_anio_lectivo')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
             <div class="flex items-center gap-3 pt-2">
                 <span class="sg-chip sg-chip--chico sg-chip--azul"><x-sg.icono nombre="book" /></span>
                 <p class="font-display font-bold text-sm text-slate-800">Materia</p>

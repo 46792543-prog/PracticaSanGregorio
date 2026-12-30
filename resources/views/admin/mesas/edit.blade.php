@@ -22,6 +22,24 @@
             @csrf
             @method('PUT')
             <div class="flex items-center gap-3 pt-2">
+                <span class="sg-chip sg-chip--chico sg-chip--violeta"><x-sg.icono nombre="calendar" /></span>
+                <p class="font-display font-bold text-sm text-slate-800">Ciclo lectivo</p>
+                <span class="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent"></span>
+            </div>
+            <div>
+                <label class="sg-label">CICLO LECTIVO DE LA MESA *</label>
+                <select name="id_anio_lectivo" required class="sg-input w-full">
+                    @foreach ($aniosLectivos as $anioOpcion)
+                        <option value="{{ $anioOpcion->id_anio_lectivo }}" @selected(old('id_anio_lectivo', $anioSugerido?->id_anio_lectivo) == $anioOpcion->id_anio_lectivo)>
+                            {{ $anioOpcion->anio }}{{ $anioOpcion->anio > now()->year ? ' (próximo ciclo)' : '' }}{{ $anioOpcion->estadoAnio?->nombre_estado === 'Cerrado' ? ' (cerrado)' : '' }}
+                        </option>
+                    @endforeach
+                </select>
+                <p class="text-xs text-slate-400 mt-1">Podés programar mesas de ciclos lectivos futuros. Si el año que necesitás no aparece, Dirección lo crea en Configuración → Años lectivos.</p>
+                @error('id_anio_lectivo')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
+            <div class="flex items-center gap-3 pt-2">
                 <span class="sg-chip sg-chip--chico sg-chip--azul"><x-sg.icono nombre="book" /></span>
                 <p class="font-display font-bold text-sm text-slate-800">Materia</p>
                 <span class="h-px flex-1 bg-gradient-to-r from-slate-200 to-transparent"></span>

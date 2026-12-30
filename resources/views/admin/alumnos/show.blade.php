@@ -13,6 +13,8 @@
         $materiasCursando = $alumno->historialAlumno
             ->filter(fn ($h) => in_array($h->condicion?->nombre_condicion, \App\Models\CondicionAlumno::EN_CURSO, true))
             ->sortBy([['materia.anioCursada.id_anio_cursada', 'asc'], ['materia.nombre', 'asc']]);
+        $situacion = $alumno->situacionRegularidades($alumno->historialAlumno);
+        $modalidadFicha = $inscripcion?->condicion?->nombre_condicion;
     @endphp
 
     <a href="{{ route('admin.alumnos.index') }}" class="sg-link mb-4 sg-revelar"><x-sg.icono nombre="arrow-left" class="!h-4 !w-4" /> Volver al listado</a>
@@ -35,6 +37,14 @@
                             <span class="sg-badge sg-badge--verde">Activo</span>
                         @elseif ($estadoInscNombre === 'Baja')
                             <span class="sg-badge sg-badge--rojo">Baja</span>
+                        @endif
+                        @if ($modalidadFicha && $modalidadFicha !== \App\Models\CondicionAlumno::REGULAR)
+                            <span @class([
+                                'sg-badge',
+                                'sg-badge--azul' => $modalidadFicha === \App\Models\CondicionAlumno::RECURSANTE,
+                                'sg-badge--rojo' => $modalidadFicha === \App\Models\CondicionAlumno::LIBRE,
+                                'sg-badge--verde' => $modalidadFicha === \App\Models\CondicionAlumno::CURSADA_COMPLETA,
+                            ]) title="Modalidad de cursada">{{ $modalidadFicha }}</span>
                         @endif
                     </div>
                     <p class="text-sm text-slate-500 mt-0.5">DNI {{ $alumno->dni }} · {{ $inscripcion?->carrera?->nombre_carrera ?? 'Sin carrera asignada' }}</p>
@@ -555,6 +565,45 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    </x-sg.tarjeta>
+
+    {{-- Recursadas y regularidades: según la última cursada de cada materia. --}}
+    <x-sg.tarjeta titulo="Recursadas y regularidades" subtitulo="Según la última cursada de cada materia: lo que está recursando y qué regularidades siguen vigentes o ya vencieron" icono="refresh" tono="azul" class="mb-6">
+        <div class="grid gap-5 lg:grid-cols-3">
+            <div>
+                <p class="sg-label flex items-center gap-2">Recursando <span class="sg-badge sg-badge--azul sg-badge--sin-punto">{{ $situacion['recursando']->count() }}</span></p>
+                @forelse ($situacion['recursando'] as $h)
+                    <p class="text-sm text-slate-700 py-1.5 border-b border-slate-100">{{ $h->materia->nombre }} <span class="text-xs text-slate-400">· {{ $h->anioLectivo?->anio }}</span></p>
+                @empty
+                    <p class="text-sm text-slate-400">No recursa ninguna materia.</p>
+                @endforelse
+                @if ($inscripcion && $estadoInscNombre === 'Activo')
+                    <a href="{{ route('admin.alumnos.materias', [$alumno, 'carrera' => $inscripcion->id_carrera]) }}" class="sg-link text-sm mt-2">Elegir materias para recursar</a>
+                @endif
+            </div>
+            <div>
+                <p class="sg-label flex items-center gap-2">Regularidades vigentes <span class="sg-badge sg-badge--verde sg-badge--sin-punto">{{ $situacion['vigentes']->count() }}</span></p>
+                @forelse ($situacion['vigentes'] as $h)
+                    <p class="text-sm text-slate-700 py-1.5 border-b border-slate-100">
+                        {{ $h->materia->nombre }}
+                        <span class="block text-xs text-slate-400">{{ $h->fecha_limite_calculada ? 'Vence el ' . \App\Support\FechaEsp::corta($h->fecha_limite_calculada) : 'Sin fecha de vencimiento cargada' }}</span>
+                    </p>
+                @empty
+                    <p class="text-sm text-slate-400">No tiene regularidades vigentes.</p>
+                @endforelse
+            </div>
+            <div>
+                <p class="sg-label flex items-center gap-2">Regularidades vencidas <span class="sg-badge sg-badge--rojo sg-badge--sin-punto">{{ $situacion['vencidas']->count() }}</span></p>
+                @forelse ($situacion['vencidas'] as $h)
+                    <p class="text-sm text-slate-700 py-1.5 border-b border-slate-100">
+                        {{ $h->materia->nombre }}
+                        <span class="block text-xs text-rose-500">Venció el {{ \App\Support\FechaEsp::corta($h->fecha_limite_calculada) }} · tiene que recursarla</span>
+                    </p>
+                @empty
+                    <p class="text-sm text-slate-400">No tiene regularidades vencidas.</p>
+                @endforelse
+            </div>
         </div>
     </x-sg.tarjeta>
 

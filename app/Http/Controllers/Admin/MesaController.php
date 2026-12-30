@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class MesaController extends Controller
@@ -52,14 +53,15 @@ class MesaController extends Controller
             'turnos' => TurnoExamen::orderBy('id_turno')->get(),
             'llamados' => LlamadoExamen::orderBy('id_llamado')->get(),
             'corteActivo' => CorteActivo::actual(),
+            'aniosLectivos' => $this->aniosParaMesas(),
+            'anioSugerido' => $this->anioSugerido(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $this->validarDatosMesa($request);
-
-        $anioLectivo = CorteActivo::actual() ?? AnioLectivo::orderByDesc('anio')->firstOrFail();
+        $data = $this->validarDatosMesa($request, $this->aniosParaMesas()->pluck('id_anio_lectivo')->all());
+        $anioLectivo = AnioLectivo::findOrFail($data['id_anio_lectivo']);
 
         $mesa = MesaExamen::create([
             'id_materia' => $data['id_materia'],
@@ -76,7 +78,8 @@ class MesaController extends Controller
 
         $this->guardarTribunal($mesa, $data);
 
-        return redirect()->route('admin.mesas.index', ['turno' => $data['id_turno']])->with('status', 'Mesa de examen creada correctamente.');
+        return redirect()->route('admin.mesas.index', ['turno' => $data['id_turno']])
+            ->with('status', 'Mesa de examen creada correctamente en el ciclo lectivo ' . $anioLectivo->anio . '.' . $this->avisoOtroCiclo($anioLectivo));
     }
 
     public function edit(MesaExamen $mesa): View
@@ -100,6 +103,8 @@ class MesaController extends Controller
             'vocal1Id' => $tribunal['Vocal 1'] ?? null,
             'vocal2Id' => $tribunal['Vocal 2'] ?? null,
             'suplenteId' => $tribunal['Suplente'] ?? null,
+            'aniosLectivos' => $this->aniosParaMesas($mesa),
+            'anioSugerido' => $mesa->anioLectivo,
         ]);
     }
 
@@ -107,10 +112,12 @@ class MesaController extends Controller
     {
         abort_unless($mesa->estadoMesa->nombre_estado === 'Programada', 403, 'Solo se pueden editar mesas programadas.');
 
-        $data = $this->validarDatosMesa($request);
+        $data = $this->validarDatosMesa($request, $this->aniosParaMesas($mesa)->pluck('id_anio_lectivo')->all());
+        $anioLectivo = AnioLectivo::findOrFail($data['id_anio_lectivo']);
 
         $mesa->update([
             'id_materia' => $data['id_materia'],
+            'id_anio_lectivo' => $anioLectivo->id_anio_lectivo,
             'id_turno' => $data['id_turno'],
             'id_llamado' => $data['id_llamado'],
             'fecha_examen' => $data['fecha_examen'],
@@ -123,7 +130,8 @@ class MesaController extends Controller
         TribunalMesa::where('id_mesa', $mesa->id_mesa)->delete();
         $this->guardarTribunal($mesa, $data);
 
-        return redirect()->route('admin.mesas.index', ['turno' => $data['id_turno']])->with('status', 'Mesa de examen actualizada correctamente.');
+        return redirect()->route('admin.mesas.index', ['turno' => $data['id_turno']])
+            ->with('status', 'Mesa de examen actualizada correctamente.' . $this->avisoOtroCiclo($anioLectivo));
     }
 
     public function destroy(MesaExamen $mesa): RedirectResponse
@@ -133,9 +141,43 @@ class MesaController extends Controller
         return back()->with('status', 'Mesa cancelada.');
     }
 
-    private function validarDatosMesa(Request $request): array
+    /**
+     * Ciclos lectivos en los que se puede programar una mesa: los que no
+     * están cerrados (el actual y los futuros ya creados por Dirección).
+     * Al editar, también el de la propia mesa aunque se haya cerrado.
+     */
+    private function aniosParaMesas(?MesaExamen $mesa = null)
+    {
+        return AnioLectivo::with('estadoAnio')
+            ->where(fn ($q) => $q->whereHas('estadoAnio', fn ($e) => $e->where('nombre_estado', '!=', 'Cerrado'))
+                ->when($mesa, fn ($qq) => $qq->orWhere('id_anio_lectivo', $mesa->id_anio_lectivo)))
+            ->orderBy('anio')
+            ->get();
+    }
+
+    // Por defecto, el año elegido arriba (corte activo) si se puede usar; si no, el del año en curso.
+    private function anioSugerido(): ?AnioLectivo
+    {
+        $anios = $this->aniosParaMesas();
+        $corte = CorteActivo::actual();
+
+        return ($corte ? $anios->firstWhere('id_anio_lectivo', $corte->id_anio_lectivo) : null)
+            ?? $anios->firstWhere('anio', '>=', now()->year)
+            ?? $anios->last();
+    }
+
+    // El listado muestra las mesas del año elegido arriba: si se guardó en otro, se avisa cómo verla.
+    private function avisoOtroCiclo(AnioLectivo $anioLectivo): string
+    {
+        return CorteActivo::id() !== $anioLectivo->id_anio_lectivo
+            ? " Para verla en el listado, elegí el año lectivo {$anioLectivo->anio} en el selector de arriba."
+            : '';
+    }
+
+    private function validarDatosMesa(Request $request, array $idsAniosPermitidos): array
     {
         $validator = Validator::make($request->all(), [
+            'id_anio_lectivo' => ['required', Rule::in($idsAniosPermitidos)],
             'id_materia' => ['required', 'exists:materia,id_materia'],
             'fecha_inicio_inscripcion' => ['required', 'date'],
             'fecha_fin_inscripcion' => ['required', 'date', 'after_or_equal:fecha_inicio_inscripcion'],

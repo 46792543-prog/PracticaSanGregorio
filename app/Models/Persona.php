@@ -156,6 +156,34 @@ class Persona extends Model
         return ($elegida ? $this->inscripcionCarreraActiva((int) $elegida) : null) ?? $this->inscripcionCarreraActiva();
     }
 
+    /**
+     * Estado de cada materia según su ÚLTIMA cursada (la del año lectivo más
+     * reciente): lo viejo que ya se recursó o aprobó no cuenta. Devuelve
+     * las regularidades vigentes y vencidas, y lo que está recursando.
+     * Si se pasa $historial (ej. ya filtrado por carrera) se usa ese.
+     */
+    public function situacionRegularidades(?\Illuminate\Support\Collection $historial = null): array
+    {
+        $historial ??= $this->historialAlumno()->with('materia.nombreMateria', 'materia.anioCursada', 'condicion', 'anioLectivo')->get();
+        $historial->loadMissing('anioLectivo', 'condicion');
+
+        $ultimas = $historial
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => $filas->sortBy(fn ($h) => [$h->anioLectivo?->anio ?? 0, $h->id_historial])->last())
+            ->values();
+
+        $regulares = $ultimas->filter(fn ($h) => CondicionAlumno::esRegular($h->condicion?->nombre_condicion));
+
+        return [
+            'vigentes' => $regulares->reject(fn ($h) => $h->regularidad_vencida)
+                ->sortBy(fn ($h) => $h->fecha_limite_calculada?->timestamp ?? PHP_INT_MAX)->values(),
+            'vencidas' => $regulares->filter(fn ($h) => $h->regularidad_vencida)
+                ->sortBy(fn ($h) => $h->fecha_limite_calculada?->timestamp)->values(),
+            'recursando' => $ultimas->filter(fn ($h) => $h->condicion?->nombre_condicion === CondicionAlumno::RECURSANDO)
+                ->sortBy(fn ($h) => $h->materia?->nombre)->values(),
+        ];
+    }
+
     // Condición automática: Recursante si recursa al menos una materia de la
     // carrera; si deja de recursar, vuelve a Regular. Cursada completa y Libre
     // no se tocan: esas las pone secretaría a mano y se respetan.

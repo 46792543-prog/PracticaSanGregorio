@@ -350,6 +350,78 @@ class CircuitosCompletosTest extends TestCase
             ->assertDontSee("DNI {$regular->dni}");
     }
 
+    /** Secretaría elige varias materias para recursar; el alumno pasa a Recursante y se ve en la ficha. */
+    public function test_recursar_varias_materias_y_regularidades(): void
+    {
+        [$persona, $usuario, $insc] = $this->altaAlumno();
+        $activo = \App\Models\AnioLectivo::activo();
+        $anterior = \App\Models\AnioLectivo::where('anio', $activo->anio - 1)->first();
+        $anteAnterior = \App\Models\AnioLectivo::where('anio', $activo->anio - 2)->first();
+        if (! $anterior || ! $anteAnterior) {
+            $this->markTestSkipped('Hacen falta los dos años lectivos anteriores al activo.');
+        }
+
+        // Ingresó hace dos años: así un plazo de regularidad de 1 año ya venció.
+        $insc->update(['id_anio_lectivo' => $anteAnterior->id_anio_lectivo]);
+        [$libre, $vencida, $vigente] = $this->materiasLibresDeCorrelativas($persona, $insc, 3);
+        $this->historial($persona, $libre, $anterior->id_anio_lectivo, 'Libre');
+        $this->historial($persona, $vencida, $anterior->id_anio_lectivo, 'Regular');
+        $this->historial($persona, $vigente, $anterior->id_anio_lectivo, 'Regular');
+        HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_materia', $vencida->id_materia)->update(['anios_plazo_regularidad' => 1]);
+        HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_materia', $vigente->id_materia)->update(['anios_plazo_regularidad' => 5]);
+
+        $situacion = $persona->fresh()->situacionRegularidades();
+        $this->assertSame([$vigente->id_materia], $situacion['vigentes']->pluck('id_materia')->all());
+        $this->assertSame([$vencida->id_materia], $situacion['vencidas']->pluck('id_materia')->all());
+
+        $secretario = $this->usuario('Secretario');
+        $this->actingAs($secretario)->get("/admin/alumnos/{$persona->id_persona}/materias?carrera={$insc->id_carrera}")
+            ->assertOk()->assertSee('Recursar');
+
+        // Con la regularidad vigente no puede recursar.
+        $this->post("/admin/alumnos/{$persona->id_persona}/materias", [
+            'id_carrera' => $insc->id_carrera, 'recursar' => [$vigente->id_materia], 'confirmar_bloqueo' => 1,
+        ])->assertSessionHasErrors('recursar');
+
+        // La libre y la vencida, las dos de una vez.
+        $this->post("/admin/alumnos/{$persona->id_persona}/materias", [
+            'id_carrera' => $insc->id_carrera, 'recursar' => [$libre->id_materia, $vencida->id_materia], 'confirmar_bloqueo' => 1,
+        ])->assertSessionHasNoErrors();
+
+        $recursando = HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_anio_lectivo', $activo->id_anio_lectivo)
+            ->whereHas('condicion', fn ($q) => $q->where('nombre_condicion', CondicionAlumno::RECURSANDO))->pluck('id_materia')->sort()->values()->all();
+        $this->assertSame(collect([$libre->id_materia, $vencida->id_materia])->sort()->values()->all(), $recursando);
+        $this->assertSame(CondicionAlumno::RECURSANTE, $insc->fresh()->condicion->nombre_condicion);
+
+        // Ya recursándola, la vencida deja de figurar como vencida.
+        $this->assertTrue($persona->fresh()->situacionRegularidades()['vencidas']->isEmpty());
+
+        $this->get("/admin/alumnos/{$persona->id_persona}?carrera={$insc->id_carrera}")->assertOk()
+            ->assertSee('Recursadas y regularidades')->assertSee('Recursante');
+        $this->actingAs($usuario)->get('/mi-estado-academico')->assertOk()->assertSee('Materias que recursás');
+    }
+
+    public function test_mesa_en_ciclo_lectivo_futuro(): void
+    {
+        $futuro = \App\Models\AnioLectivo::where('anio', '>', now()->year)->whereHas('estadoAnio', fn ($q) => $q->where('nombre_estado', 'Activo'))->first();
+        $cerrado = \App\Models\AnioLectivo::whereHas('estadoAnio', fn ($q) => $q->where('nombre_estado', 'Cerrado'))->first();
+        if (! $futuro || ! $cerrado) {
+            $this->markTestSkipped('Hace falta un año lectivo futuro activo y uno cerrado.');
+        }
+
+        $datos = [
+            'id_materia' => Materia::value('id_materia'), 'id_turno' => TurnoExamen::value('id_turno'), 'id_llamado' => LlamadoExamen::value('id_llamado'),
+            'fecha_inicio_inscripcion' => "{$futuro->anio}-02-01", 'fecha_fin_inscripcion' => "{$futuro->anio}-02-05", 'fecha_examen' => "{$futuro->anio}-02-20",
+        ];
+        $this->actingAs($this->usuario('Secretario'))->get('/admin/mesas/nueva')->assertOk()->assertSee('próximo ciclo');
+
+        $this->post('/admin/mesas', $datos + ['id_anio_lectivo' => $futuro->id_anio_lectivo])->assertSessionHasNoErrors();
+        $this->assertTrue(MesaExamen::where('id_anio_lectivo', $futuro->id_anio_lectivo)->where('fecha_examen', "{$futuro->anio}-02-20")->exists());
+
+        // En un ciclo cerrado no se programan mesas.
+        $this->post('/admin/mesas', $datos + ['id_anio_lectivo' => $cerrado->id_anio_lectivo])->assertSessionHasErrors('id_anio_lectivo');
+    }
+
     public function test_egreso_de_caja(): void
     {
         $director = $this->usuario('Director');
