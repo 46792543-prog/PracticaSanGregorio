@@ -39,6 +39,7 @@ class EstadoAcademicoController extends Controller
             $materia->condicion_alumno = $condicion;
             $materia->estado_visual = $estadoVisual;
             $materia->nota_alumno = $historial->nota_cursada ?? null;
+            $materia->libro_folio = $historial?->libro_folio;
             $materia->fecha_limite = $historial?->fecha_limite_calculada;
             $materia->anio_cursada_num = $materia->anioCursada->id_anio_cursada ?? null;
 

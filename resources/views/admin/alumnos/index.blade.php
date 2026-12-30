@@ -12,14 +12,15 @@
         </a>
     </x-sg.encabezado>
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6" data-sg-escalonar>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6" data-sg-escalonar>
         <x-sg.stat etiqueta="Alumnos en esta carrera" :valor="$totalEnCarrera" icono="users" tono="azul" />
         <x-sg.stat etiqueta="Activos" :valor="$activos" icono="check-circle" tono="verde" />
+        <x-sg.stat etiqueta="Recursantes" :valor="$recursantes" icono="refresh" tono="violeta" :href="request()->fullUrlWithQuery(['modalidad' => 'Recursante', 'page' => null])" title="Ver solo los recursantes" />
         <x-sg.stat etiqueta="Doc. pendiente" :valor="$docPendiente" icono="clock" tono="amarillo" />
         <x-sg.stat etiqueta="Con cuotas en deuda" :valor="$conDeuda" icono="alert" tono="rojo" />
     </div>
 
-    <form method="GET" class="sg-card sg-revelar p-4 sm:p-5 mb-6 grid sm:grid-cols-3 gap-4">
+    <form method="GET" class="sg-card sg-revelar p-4 sm:p-5 mb-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
             <label class="sg-label">Carrera</label>
             <select name="carrera" onchange="this.form.submit()" class="sg-input">
@@ -35,6 +36,15 @@
                 <option value="">Todos</option>
                 <option value="activo" @selected($estado === 'activo')>Activo</option>
                 <option value="baja" @selected($estado === 'baja')>Baja</option>
+            </select>
+        </div>
+        <div>
+            <label class="sg-label">Modalidad de cursada</label>
+            <select name="modalidad" onchange="this.form.submit()" class="sg-input">
+                <option value="">Todas</option>
+                @foreach ($modalidades as $opcion)
+                    <option value="{{ $opcion }}" @selected($modalidad === $opcion)>{{ $opcion }}</option>
+                @endforeach
             </select>
         </div>
         <div>
@@ -72,7 +82,18 @@
                                 <span class="sg-avatar">{{ $iniciales }}</span>
                                 <div class="min-w-0">
                                     <p class="font-semibold text-slate-800 truncate">{{ $alumno->apellido }}, {{ $alumno->nombre }}</p>
-                                    <p class="text-xs text-slate-400">DNI {{ $alumno->dni }}</p>
+                                    <p class="text-xs text-slate-400">
+                                        DNI {{ $alumno->dni }}
+                                        @php $modalidadAlumno = $inscripcion?->condicion?->nombre_condicion; @endphp
+                                        @if ($modalidadAlumno && $modalidadAlumno !== \App\Models\CondicionAlumno::REGULAR)
+                                            <span @class([
+                                                'sg-badge sg-badge--sin-punto text-[11px] ml-1',
+                                                'sg-badge--azul' => $modalidadAlumno === \App\Models\CondicionAlumno::RECURSANTE,
+                                                'sg-badge--rojo' => $modalidadAlumno === \App\Models\CondicionAlumno::LIBRE,
+                                                'sg-badge--verde' => $modalidadAlumno === \App\Models\CondicionAlumno::CURSADA_COMPLETA,
+                                            ])>{{ $modalidadAlumno }}</span>
+                                        @endif
+                                    </p>
                                 </div>
                             </div>
                         </td>

@@ -69,6 +69,9 @@
                                 @elseif ($materia->condicion_alumno === 'cursando')
                                     · Cursando
                                 @endif
+                                @if ($materia->libro_folio)
+                                    · {{ $materia->libro_folio }}
+                                @endif
                                 @if ($materia->estado_visual === 'regular' && $materia->fecha_limite)
                                     · Tenés hasta el {{ \App\Support\FechaEsp::corta($materia->fecha_limite) }} para rendirla
                                 @endif

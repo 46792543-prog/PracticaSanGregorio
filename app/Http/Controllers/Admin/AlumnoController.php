@@ -55,10 +55,13 @@ class AlumnoController extends Controller
         $carreraId = $request->query('carrera');
         $estado = $request->query('estado');
         $busqueda = trim((string) $request->query('q'));
+        // Modalidad de cursada (Regular, Recursante, Libre, Cursada completa):
+        // sirve para identificar de un vistazo a los recursantes.
+        $modalidad = in_array($request->query('modalidad'), CondicionAlumno::MODALIDADES_CURSADA, true) ? $request->query('modalidad') : null;
 
         $query = Persona::whereHas('usuario.rol', fn ($q) => $q->where('nombre_rol', 'Alumno'))
             ->with([
-                'inscripcionesCarrera' => fn ($q) => $q->with('carrera', 'estadoInscripcion', 'anioCursada')->latest('id_inscripcion_carrera'),
+                'inscripcionesCarrera' => fn ($q) => $q->with('carrera', 'estadoInscripcion', 'anioCursada', 'condicion')->latest('id_inscripcion_carrera'),
                 'cuotas',
             ]);
 
@@ -78,6 +81,13 @@ class AlumnoController extends Controller
             $query->whereHas('inscripcionesCarrera', fn ($q) => $q->where('id_anio_lectivo', $corteActivo->id_anio_lectivo));
         }
 
+        if ($modalidad) {
+            $query->whereHas('inscripcionesCarrera', fn ($q) => $q
+                ->when($carreraId, fn ($qq) => $qq->where('id_carrera', $carreraId))
+                ->when($corteActivo, fn ($qq) => $qq->where('id_anio_lectivo', $corteActivo->id_anio_lectivo))
+                ->whereHas('condicion', fn ($qq) => $qq->where('nombre_condicion', $modalidad)));
+        }
+
         if ($estado === 'baja') {
             $query->whereHas('inscripcionesCarrera.estadoInscripcion', fn ($q) => $q->where('nombre_estado', 'Baja'));
         } elseif ($estado === 'activo') {
@@ -93,6 +103,10 @@ class AlumnoController extends Controller
             ->when($corteActivo, fn ($q) => $q->where('id_anio_lectivo', $corteActivo->id_anio_lectivo));
         $totalEnCarrera = (clone $inscripcionesCarrera)->count();
         $activos = (clone $inscripcionesCarrera)->whereHas('estadoInscripcion', fn ($q) => $q->where('nombre_estado', 'Activo'))->count();
+        $recursantes = (clone $inscripcionesCarrera)
+            ->whereHas('estadoInscripcion', fn ($q) => $q->where('nombre_estado', 'Activo'))
+            ->whereHas('condicion', fn ($q) => $q->where('nombre_condicion', CondicionAlumno::RECURSANTE))
+            ->count();
         $docPendiente = Persona::whereHas('usuario.rol', fn ($q) => $q->where('nombre_rol', 'Alumno'))
             ->whereHas('documentacion.estadoDocumento', fn ($q) => $q->whereIn('nombre_estado', ['Pendiente', 'Rechazado']))
             ->count();
@@ -106,6 +120,9 @@ class AlumnoController extends Controller
             'carreras' => $carreras,
             'carreraId' => $carreraId,
             'estado' => $estado,
+            'modalidad' => $modalidad,
+            'modalidades' => CondicionAlumno::MODALIDADES_CURSADA,
+            'recursantes' => $recursantes,
             'busqueda' => $busqueda,
             'totalEnCarrera' => $totalEnCarrera,
             'activos' => $activos,
@@ -825,6 +842,8 @@ class AlumnoController extends Controller
         $data = $request->validate([
             'id_condicion' => ['required', 'exists:condicion_alumno,id_condicion'],
             'nota_cursada' => ['nullable', 'integer', 'between:1,10'],
+            'libro' => ['nullable', 'string', 'max:20'],
+            'folio' => ['nullable', 'string', 'max:20'],
             'motivo' => ['required', 'string', 'min:5', 'max:500'],
         ], [
             'nota_cursada.integer' => 'La nota tiene que ser un número entero del 1 al 10, sin decimales.',
@@ -853,6 +872,8 @@ class AlumnoController extends Controller
         $historial->update([
             'id_condicion' => $data['id_condicion'],
             'nota_cursada' => $data['nota_cursada'] ?? null,
+            'libro' => $data['libro'] ?? null,
+            'folio' => $data['folio'] ?? null,
             'fecha_ultima_modificacion' => now(),
         ]);
 

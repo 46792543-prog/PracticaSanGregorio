@@ -233,6 +233,7 @@
                             <th>Quedó</th>
                             <th class="sg-num">Nota</th>
                             <th>Fecha</th>
+                            <th>Libro / Folio</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -271,6 +272,12 @@
                                 </td>
                                 <td>
                                     <input form="{{ $formId }}" type="date" name="fecha_ultima_modificacion" value="{{ now()->format('Y-m-d') }}" required class="sg-input text-sm">
+                                </td>
+                                <td>
+                                    <div class="flex gap-1.5">
+                                        <input form="{{ $formId }}" type="text" name="libro" value="{{ $historial->libro }}" maxlength="20" placeholder="Libro" title="N° de libro (opcional)" class="sg-input sg-input--chico w-20 text-center">
+                                        <input form="{{ $formId }}" type="text" name="folio" value="{{ $historial->folio }}" maxlength="20" placeholder="Folio" title="N° de folio (opcional)" class="sg-input sg-input--chico w-20 text-center">
+                                    </div>
                                 </td>
                                 <td class="text-right">
                                     <button form="{{ $formId }}" type="submit" class="sg-btn sg-btn--primario sg-btn--chico">Cerrar</button>
@@ -624,7 +631,7 @@
                                 </td>
                                 <td class="sg-num font-semibold text-slate-700">{{ $historial->nota_cursada ?? '—' }}</td>
                                 <td class="text-slate-500">{{ $aprobada && $historial->fecha_ultima_modificacion ? \App\Support\FechaEsp::corta($historial->fecha_ultima_modificacion) : '—' }}</td>
-                                <td class="text-slate-500">{{ $acta ? "{$acta->acta->libro}/{$acta->acta->folio}" : '—' }}</td>
+                                <td class="text-slate-500 whitespace-nowrap">{{ $historial->libro_folio ?? ($acta && ($acta->acta->libro || $acta->acta->folio) ? 'L. ' . ($acta->acta->libro ?: '—') . ' · F. ' . ($acta->acta->folio ?: '—') : '—') }}</td>
                             </tr>
                         @endforeach
                     </tbody>

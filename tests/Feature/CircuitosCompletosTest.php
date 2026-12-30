@@ -185,7 +185,11 @@ class CircuitosCompletosTest extends TestCase
         $acta = Acta::where('id_mesa', $mesa->id_mesa)->where('condicion', 'regular')->firstOrFail();
         $this->assertSame('generada', $acta->estado);
         $this->assertSame('aprobado', $acta->detalles()->value('resultado'));
-        $this->assertSame('Examen Final', HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_materia', $materia->id_materia)->first()->condicion->nombre_condicion);
+        $historialFinal = HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_materia', $materia->id_materia)->first();
+        $this->assertSame('Examen Final', $historialFinal->condicion->nombre_condicion);
+        // El libro y folio del acta quedan como referencia en el historial.
+        $this->assertSame('T1', $historialFinal->libro);
+        $this->assertSame('F' . $mesa->id_mesa, $historialFinal->folio);
 
         // Con resultado en el acta cerrada, ya no se lo puede quitar.
         $this->delete("/admin/actas/{$mesa->id_mesa}/alumnos/{$inscripcion->id_inscripcion}")->assertSessionHasErrors();
@@ -300,6 +304,50 @@ class CircuitosCompletosTest extends TestCase
 
         $this->put("/admin/alumnos/{$persona->id_persona}/modalidad", ['id_carrera' => $insc->id_carrera, 'modalidad' => 'Inventada'])
             ->assertSessionHasErrors('modalidad');
+    }
+
+    /** Libro y folio al cargar una materia, al rectificarla y en el estado curricular. */
+    public function test_libro_y_folio_en_historial_y_rectificacion(): void
+    {
+        [$persona, $usuario, $insc] = $this->altaAlumno();
+        [$materia] = $this->materiasLibresDeCorrelativas($persona, $insc, 1);
+
+        $this->actingAs($this->usuario('Secretario'))->post('/admin/alumnos/historial/cargar', [
+            'id_persona_alumno' => $persona->id_persona, 'id_materia' => $materia->id_materia,
+            'id_anio_lectivo' => $insc->id_anio_lectivo, 'id_condicion' => CondicionAlumno::where('nombre_condicion', 'Regular')->value('id_condicion'),
+            'fecha_ultima_modificacion' => today()->toDateString(), 'libro' => '3', 'folio' => '45',
+        ])->assertSessionHasNoErrors();
+
+        $historial = HistorialAlumno::where('id_persona_alumno', $persona->id_persona)->where('id_materia', $materia->id_materia)->firstOrFail();
+        $this->assertSame(['3', '45'], [$historial->libro, $historial->folio]);
+        $this->assertSame('L. 3 · F. 45', $historial->libro_folio);
+
+        // Dirección la rectifica con aprobación en otro libro y folio.
+        $this->actingAs($this->usuario('Director'))->put("/admin/alumnos/historial/cargar/{$historial->id_historial}", [
+            'id_anio_lectivo' => $insc->id_anio_lectivo, 'id_condicion' => CondicionAlumno::where('nombre_condicion', 'Examen Final')->value('id_condicion'),
+            'nota_cursada' => 7, 'fecha_ultima_modificacion' => today()->toDateString(),
+            'libro' => '4', 'folio' => '12', 'motivo' => 'Rectificado por acta del libro 4',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['4', '12'], [$historial->fresh()->libro, $historial->fresh()->folio]);
+
+        // Se ve en la ficha, en el analítico PDF y en el estado académico del alumno.
+        $this->get("/admin/alumnos/{$persona->id_persona}")->assertOk()->assertSee('L. 4 · F. 12');
+        $this->get("/admin/alumnos/{$persona->id_persona}/historial/pdf")->assertOk();
+        $this->actingAs($usuario)->get('/mi-estado-academico')->assertOk()->assertSee('L. 4 · F. 12');
+    }
+
+    public function test_filtro_de_recursantes(): void
+    {
+        [$recursante, , $insc] = $this->altaAlumno();
+        [$regular] = $this->altaAlumno();
+        $secretario = $this->usuario('Secretario');
+        $this->actingAs($secretario)->put("/admin/alumnos/{$recursante->id_persona}/modalidad", [
+            'id_carrera' => $insc->id_carrera, 'modalidad' => 'Recursante',
+        ])->assertSessionHasNoErrors();
+
+        $this->get('/admin/alumnos?modalidad=Recursante&q=Zzprueba')->assertOk()
+            ->assertSee("DNI {$recursante->dni}")
+            ->assertDontSee("DNI {$regular->dni}");
     }
 
     public function test_egreso_de_caja(): void

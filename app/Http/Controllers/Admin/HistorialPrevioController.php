@@ -115,6 +115,8 @@ class HistorialPrevioController extends Controller
             'veces_rendida' => ['nullable', 'integer', 'between:1,10'],
             'institucion_equivalencia' => ['nullable', 'string', 'max:255'],
             'resolucion_equivalencia' => ['nullable', 'string', 'max:255'],
+            'libro' => ['nullable', 'string', 'max:20'],
+            'folio' => ['nullable', 'string', 'max:20'],
             'fecha_ultima_modificacion' => ['required', 'date'],
             'busqueda_actual' => ['nullable', 'string'],
         ], [
@@ -148,6 +150,8 @@ class HistorialPrevioController extends Controller
             'veces_rendida' => $condicionNombre === 'Equivalencia' ? null : ($data['veces_rendida'] ?? null),
             'institucion_equivalencia' => $condicionNombre === 'Equivalencia' ? ($data['institucion_equivalencia'] ?? null) : null,
             'resolucion_equivalencia' => $condicionNombre === 'Equivalencia' ? ($data['resolucion_equivalencia'] ?? null) : null,
+            'libro' => $data['libro'] ?? null,
+            'folio' => $data['folio'] ?? null,
             'fecha_ultima_modificacion' => $data['fecha_ultima_modificacion'],
         ]);
 
@@ -208,6 +212,8 @@ class HistorialPrevioController extends Controller
                 'veces_rendida' => ['nullable', 'integer', 'between:1,10'],
                 'institucion_equivalencia' => ['nullable', 'string', 'max:255'],
                 'resolucion_equivalencia' => ['nullable', 'string', 'max:255'],
+                'libro' => ['nullable', 'string', 'max:20'],
+                'folio' => ['nullable', 'string', 'max:20'],
                 'fecha_ultima_modificacion' => ['required', 'date'],
             ], [
                 'nota_cursada.integer' => 'la nota tiene que ser un número entero del 1 al 10.',
@@ -262,6 +268,8 @@ class HistorialPrevioController extends Controller
                 'veces_rendida' => $esEquivalencia ? null : $veces,
                 'institucion_equivalencia' => $esEquivalencia ? ($datos['institucion_equivalencia'] ?? null) : null,
                 'resolucion_equivalencia' => $esEquivalencia ? ($datos['resolucion_equivalencia'] ?? null) : null,
+                'libro' => $datos['libro'] ?? null,
+                'folio' => $datos['folio'] ?? null,
                 'fecha_ultima_modificacion' => $datos['fecha_ultima_modificacion'],
             ];
 
@@ -318,6 +326,8 @@ class HistorialPrevioController extends Controller
             'veces_rendida' => ['nullable', 'integer', 'between:1,10'],
             'institucion_equivalencia' => ['nullable', 'string', 'max:255'],
             'resolucion_equivalencia' => ['nullable', 'string', 'max:255'],
+            'libro' => ['nullable', 'string', 'max:20'],
+            'folio' => ['nullable', 'string', 'max:20'],
             'fecha_ultima_modificacion' => ['required', 'date'],
             'motivo' => ['required', 'string', 'min:5', 'max:500'],
             'busqueda_actual' => ['nullable', 'string'],
@@ -354,6 +364,8 @@ class HistorialPrevioController extends Controller
             'veces_rendida' => $condicionNombre === 'Equivalencia' ? null : ($data['veces_rendida'] ?? null),
             'institucion_equivalencia' => $condicionNombre === 'Equivalencia' ? ($data['institucion_equivalencia'] ?? null) : null,
             'resolucion_equivalencia' => $condicionNombre === 'Equivalencia' ? ($data['resolucion_equivalencia'] ?? null) : null,
+            'libro' => $data['libro'] ?? null,
+            'folio' => $data['folio'] ?? null,
             'fecha_ultima_modificacion' => $data['fecha_ultima_modificacion'],
         ]);
 
@@ -386,6 +398,8 @@ class HistorialPrevioController extends Controller
         $data = $request->validate([
             'id_condicion' => ['required', Rule::in($idsPermitidos)],
             'nota_cursada' => ['nullable', 'integer', 'between:1,10'],
+            'libro' => ['nullable', 'string', 'max:20'],
+            'folio' => ['nullable', 'string', 'max:20'],
             'fecha_ultima_modificacion' => ['required', 'date'],
         ], [
             'nota_cursada.integer' => 'La nota tiene que ser un número entero del 1 al 10, sin decimales.',
@@ -420,6 +434,8 @@ class HistorialPrevioController extends Controller
         $historial->update([
             'id_condicion' => $data['id_condicion'],
             'nota_cursada' => $nota,
+            'libro' => $data['libro'] ?? $historial->libro,
+            'folio' => $data['folio'] ?? $historial->folio,
             'fecha_ultima_modificacion' => $data['fecha_ultima_modificacion'],
         ]);
 

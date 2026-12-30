@@ -235,7 +235,7 @@ class ActaController extends Controller
                 ]
             );
 
-            $this->sincronizarHistorial($mesa, (int) $idPersonaAlumno, $nota['resultado'] ?? null, $nota['nota_final'] ?? null, $condicion);
+            $this->sincronizarHistorial($mesa, (int) $idPersonaAlumno, $nota['resultado'] ?? null, $nota['nota_final'] ?? null, $condicion, $acta);
         }
 
         return $condicion;
@@ -248,7 +248,7 @@ class ActaController extends Controller
      * rindió, sigue en condiciones de anotarse a otra mesa. Un libre que
      * desaprueba sigue Libre (pasarlo a "Final Desaprobado" lo volvería regular).
      */
-    private function sincronizarHistorial(MesaExamen $mesa, int $idPersonaAlumno, ?string $resultado, mixed $notaFinal, string $condicion): void
+    private function sincronizarHistorial(MesaExamen $mesa, int $idPersonaAlumno, ?string $resultado, mixed $notaFinal, string $condicion, Acta $acta): void
     {
         if (! in_array($resultado, ['aprobado', 'desaprobado'], true)) {
             return;
@@ -274,6 +274,9 @@ class ActaController extends Controller
             'id_condicion' => $idCondicion,
             'nota_cursada' => $notaFinal !== null && $notaFinal !== '' ? max(1, min(10, (int) round((float) $notaFinal))) : $historial->nota_cursada,
             'fecha_ultima_modificacion' => $mesa->fecha_examen,
+            // Queda la referencia al libro y folio del acta donde se asentó.
+            'libro' => $acta->libro ?? $historial->libro,
+            'folio' => $acta->folio ?? $historial->folio,
         ]);
     }
 }

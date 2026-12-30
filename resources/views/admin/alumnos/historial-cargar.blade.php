@@ -108,6 +108,8 @@
                                     <th class="px-3 py-2 w-20">Veces</th>
                                     <th class="px-3 py-2">Institución (equiv.)</th>
                                     <th class="px-3 py-2">N° resolución (equiv.)</th>
+                                    <th class="px-3 py-2 w-24">Libro</th>
+                                    <th class="px-3 py-2 w-24">Folio</th>
                                 </tr>
                             </thead>
                             <tbody id="lote-filas"></tbody>
@@ -143,6 +145,8 @@
                     <td class="px-3 py-2" data-campo-veces><input type="number" step="1" min="1" max="10" data-campo="veces_rendida" data-input-veces class="{{ $claseInput }}"></td>
                     <td class="px-3 py-2" data-campo-equivalencia><input type="text" maxlength="255" data-campo="institucion_equivalencia" data-input-equivalencia class="{{ $claseInput }}"></td>
                     <td class="px-3 py-2" data-campo-equivalencia><input type="text" maxlength="255" data-campo="resolucion_equivalencia" data-input-equivalencia class="{{ $claseInput }}"></td>
+                    <td class="px-3 py-2"><input type="text" maxlength="20" data-campo="libro" placeholder="N°" class="{{ $claseInput }}"></td>
+                    <td class="px-3 py-2"><input type="text" maxlength="20" data-campo="folio" placeholder="N°" class="{{ $claseInput }}"></td>
                 </tr>
             </template>
         </div>
@@ -218,6 +222,20 @@
                     <div data-campo-equivalencia>
                         <label class="block text-xs font-semibold text-slate-500 mb-1">N° de resolución (equivalencia):</label>
                         <input type="text" name="resolucion_equivalencia" data-input-equivalencia maxlength="255"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D8C]">
+                    </div>
+                </div>
+
+                {{-- Dónde quedó asentada la materia (acta, promoción o equivalencia). --}}
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">N° de libro (opcional):</label>
+                        <input type="text" name="libro" value="{{ old('libro') }}" maxlength="20"
+                               class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D8C]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">N° de folio (opcional):</label>
+                        <input type="text" name="folio" value="{{ old('folio') }}" maxlength="20"
                                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E4D8C]">
                     </div>
                 </div>
@@ -335,10 +353,23 @@
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-2 gap-3 mt-3">
+                        <div>
+                            <label class="sg-label">Libro</label>
+                            <input form="{{ $formId }}" type="text" name="libro" value="{{ $item->libro }}" maxlength="20" @disabled(! $esDireccion)
+                                   class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                        <div>
+                            <label class="sg-label">Folio</label>
+                            <input form="{{ $formId }}" type="text" name="folio" value="{{ $item->folio }}" maxlength="20" @disabled(! $esDireccion)
+                                   class="sg-input w-full text-center disabled:bg-slate-50 disabled:text-slate-400">
+                        </div>
+                    </div>
+
                     @if ($esDireccion)
                         <div class="mt-3">
                             <label class="sg-label">Motivo de rectificación</label>
-                            <input form="{{ $formId }}" type="text" name="motivo" required minlength="5" maxlength="500" placeholder="Ej: error de carga, Libro X Folio Y"
+                            <input form="{{ $formId }}" type="text" name="motivo" required minlength="5" maxlength="500" placeholder="Ej: error de carga, rectificado en el libro y folio indicados"
                                    class="sg-input w-full">
                         </div>
                     @endif
@@ -632,6 +663,8 @@
                     set('veces_rendida', previa?.veces_rendida);
                     set('institucion_equivalencia', previa?.institucion_equivalencia);
                     set('resolucion_equivalencia', previa?.resolucion_equivalencia);
+                    set('libro', previa?.libro);
+                    set('folio', previa?.folio);
 
                     const check = fila.querySelector('[data-campo="incluir"]');
                     if (materiasYaCargadas.has(materia.id)) {

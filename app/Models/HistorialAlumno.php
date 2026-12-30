@@ -20,6 +20,8 @@ class HistorialAlumno extends Model
         'veces_rendida',
         'institucion_equivalencia',
         'resolucion_equivalencia',
+        'libro',
+        'folio',
         'fecha_ultima_modificacion',
         'anios_plazo_regularidad',
     ];
@@ -30,6 +32,17 @@ class HistorialAlumno extends Model
         'fecha_ultima_modificacion' => 'date',
         'anios_plazo_regularidad' => 'integer',
     ];
+
+    /** Referencia de libro y folio donde quedó asentada, ej. "L. 3 · F. 45" (null si no tiene). */
+    public function getLibroFolioAttribute(): ?string
+    {
+        $partes = array_filter([
+            $this->libro !== null && $this->libro !== '' ? "L. {$this->libro}" : null,
+            $this->folio !== null && $this->folio !== '' ? "F. {$this->folio}" : null,
+        ]);
+
+        return $partes ? implode(' · ', $partes) : null;
+    }
 
     // Cada vez que cambia el historial, la condición de la inscripción se
     // pone al día sola: Recursante si recursa alguna materia de la carrera.
